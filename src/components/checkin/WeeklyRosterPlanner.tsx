@@ -586,53 +586,60 @@ export function WeeklyRosterPlanner({
       className="w-full max-w-6xl mx-auto space-y-5"
     >
       {/* Main Planner Card */}
-      <div className="bg-white rounded-2xl border border-[#cbdad5] p-5 sm:p-6 shadow-[0_18px_40px_-20px_rgba(6,59,48,0.16)] space-y-5">
+      <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-5 sm:p-6 space-y-5">
         {/* Top Bar: Navigation + Title + 7-Day Window Navigator */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#e4ece9]">
-          <div className="flex items-start sm:items-center gap-3">
-            <button
-              id="weekly-back-to-modes-btn"
-              type="button"
-              onClick={() => runWithUnsavedGuard("return to Entry Modes", onBackToModes)}
-              className="p-2.5 rounded-xl bg-[#f8fbf9] hover:bg-[#e6f2ee] text-[#063b30] border border-[#cbdad5] tactile-press cursor-pointer shrink-0"
-              title="Back to Entry Mode Selector"
-              aria-label="Back to Entry Mode Selector"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#063b30]">
-                  Weekly Doctors Schedule
-                </h2>
-                <span className="text-xs font-bold text-[#084c3e] arabic-font" dir="rtl">
-                  جدول الأطباء الأسبوعي
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 font-medium mt-0.5">
-                Search for doctors below and pick their shifts for each day of the week. Once saved, they will automatically be on duty for those days.
-              </p>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#E3E6EA]">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 lg:justify-start">
+              <button
+                id="weekly-back-to-modes-btn"
+                type="button"
+                onClick={() => runWithUnsavedGuard("return to Entry Modes", onBackToModes)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] text-[13px] font-semibold cursor-pointer shrink-0"
+                title="Back to Entry Mode Selector"
+                aria-label="Back to Entry Mode Selector"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back</span>
+              </button>
+              <button
+                id="weekly-switch-to-daily-btn"
+                type="button"
+                onClick={() => runWithUnsavedGuard("switch to Daily Doctor check-in", onSwitchToDaily)}
+                className="lg:hidden px-3 py-1.5 rounded-[6px] text-[13px] font-semibold bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Stethoscope className="w-4 h-4 text-[#4B5563]" />
+                <span>Daily Doctor</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h2 className="text-xl font-semibold text-[#111827]" style={{ textWrap: "balance" }}>
+                Weekly Doctors Schedule
+              </h2>
+              <span className="text-[14px] font-normal text-[#4B5563] arabic-font" dir="rtl" lang="ar">
+                جدول الأطباء الأسبوعي
+              </span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* 7-Day Rolling Window Navigator */}
-            <div className="inline-flex items-center bg-[#f8fbf9] border border-[#cbdad5] rounded-xl p-1 gap-1">
+            <div className="inline-flex items-center bg-[#F6F7F9] border border-[#E3E6EA] rounded-[6px] p-1 gap-1">
               <button
                 id="weekly-prev-week-btn"
                 type="button"
                 onClick={() => handleChangeWeek(-1)}
-                className="p-2 rounded-lg hover:bg-white text-[#063b30] tactile-press cursor-pointer"
+                className="p-2 rounded-[4px] hover:bg-white text-[#111827] cursor-pointer"
                 title="Previous 7 Days"
                 aria-label="Previous 7 Days"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <div className="px-2.5 text-center min-w-[148px]">
-                <div className="text-xs font-extrabold text-[#063b30] font-mono tabular-nums">
+              <div className="px-2.5 text-center min-w-[152px]">
+                <div className="text-[13px] font-semibold text-[#111827] font-mono tabular-nums">
                   {weekDays[0]?.formattedShort} – {weekDays[6]?.formattedShort}
                 </div>
-                <div className="text-[10px] font-bold text-slate-500">
+                <div className="text-[13px] font-normal text-[#4B5563]">
                   {weekOffset === 0
                     ? "Active 7-Day Window"
                     : weekOffset > 0
@@ -644,7 +651,7 @@ export function WeeklyRosterPlanner({
                 id="weekly-next-week-btn"
                 type="button"
                 onClick={() => handleChangeWeek(1)}
-                className="p-2 rounded-lg hover:bg-white text-[#063b30] tactile-press cursor-pointer"
+                className="p-2 rounded-[4px] hover:bg-white text-[#111827] cursor-pointer"
                 title="Next 7 Days"
                 aria-label="Next 7 Days"
               >
@@ -656,19 +663,19 @@ export function WeeklyRosterPlanner({
               <button
                 type="button"
                 onClick={handleJumpToActiveWeek}
-                className="px-3 py-2 rounded-xl text-xs font-bold bg-[#e6f2ee] hover:bg-[#d7eae3] text-[#063b30] border border-[#b5d6c9] tactile-press cursor-pointer"
+                className="px-3 py-2 rounded-[6px] text-[13px] font-semibold bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] cursor-pointer"
               >
                 This Week
               </button>
             )}
 
             <button
-              id="weekly-switch-to-daily-btn"
+              id="weekly-switch-to-daily-btn-desktop"
               type="button"
               onClick={() => runWithUnsavedGuard("switch to Daily Doctor check-in", onSwitchToDaily)}
-              className="px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-[#f8fbf9] text-[#063b30] border border-[#cbdad5] tactile-press cursor-pointer inline-flex items-center gap-1.5"
+              className="hidden lg:inline-flex px-3 py-2 rounded-[6px] text-[13px] font-semibold bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] cursor-pointer items-center gap-1.5 whitespace-nowrap"
             >
-              <Stethoscope className="w-3.5 h-3.5" />
+              <Stethoscope className="w-4 h-4 text-[#4B5563]" />
               <span>Daily Doctor</span>
             </button>
           </div>
@@ -681,7 +688,7 @@ export function WeeklyRosterPlanner({
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              className="bg-amber-50 border border-amber-300 text-amber-950 px-4 py-3 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-semibold"
+              className="bg-amber-50 border border-amber-300 text-amber-950 px-4 py-3 rounded-[6px] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] font-normal"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
@@ -693,7 +700,7 @@ export function WeeklyRosterPlanner({
                 <button
                   type="button"
                   onClick={() => setPendingNavAction(null)}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-950 font-bold cursor-pointer"
+                  className="px-3 py-1.5 rounded-[6px] bg-white border border-amber-300 text-amber-950 font-semibold cursor-pointer"
                 >
                   Stay &amp; Keep
                 </button>
@@ -704,7 +711,7 @@ export function WeeklyRosterPlanner({
                     setPendingNavAction(null);
                     fn();
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold cursor-pointer"
+                  className="px-3 py-1.5 rounded-[6px] bg-amber-700 hover:bg-amber-800 text-white font-semibold cursor-pointer"
                 >
                   Discard &amp; Continue
                 </button>
@@ -719,16 +726,16 @@ export function WeeklyRosterPlanner({
           <div className="lg:col-span-4 space-y-1.5">
             <label
               htmlFor="weekly-dept-filter"
-              className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider block"
+              className="text-[14px] font-semibold text-[#111827] block"
             >
-              Department Scope (Optional)
+              Department scope (optional)
             </label>
             <div className="flex gap-2">
               <select
                 id="weekly-dept-filter"
                 value={deptFilter}
                 onChange={(e) => setDeptFilter(e.target.value)}
-                className="flex-1 min-w-0 h-11 px-3 py-0 leading-[44px] bg-[#f8fbf9] border border-[#cbdad5] rounded-xl text-xs font-bold text-[#063b30] outline-none focus:border-[#063b30] cursor-pointer"
+                className="flex-1 min-w-0 h-11 px-3 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] font-normal text-[#111827] outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 cursor-pointer"
               >
                 <option value="All">All 20 Specialties</option>
                 {CANONICAL_SPECIALTIES.map((dept) => (
@@ -742,13 +749,13 @@ export function WeeklyRosterPlanner({
                 type="button"
                 disabled={loadingScheduled}
                 onClick={handleLoadScheduledDoctors}
-                className="h-11 px-3.5 rounded-xl bg-[#e6f2ee] hover:bg-[#d7eae3] text-[#063b30] border border-[#b5d6c9] text-xs font-extrabold tactile-press cursor-pointer inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                className="h-11 px-3.5 rounded-[6px] bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50 whitespace-nowrap"
                 title="Load doctors already scheduled in this 7-day window"
               >
                 {loadingScheduled ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-4 h-4 text-[#4B5563]" />
                 )}
                 <span>Load Scheduled</span>
               </button>
@@ -757,14 +764,14 @@ export function WeeklyRosterPlanner({
 
           {/* Search & Add Doctor */}
           <div className="lg:col-span-6 space-y-1.5" ref={searchBoxRef}>
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-4">
               <label
                 htmlFor="weekly-doctor-search"
-                className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider block"
+                className="text-[14px] font-semibold text-[#111827] block"
               >
-                Add Doctor to Weekly Grid
+                Add doctor
               </label>
-              <span className="text-[11px] font-bold text-[#084c3e] arabic-font">
+              <span className="text-[13px] font-normal text-[#4B5563] arabic-font sm:text-right" dir="rtl" lang="ar">
                 إضافة طبيب بالاسم أو الكود
               </span>
             </div>
@@ -775,8 +782,8 @@ export function WeeklyRosterPlanner({
                 value={searchQuery}
                 placeholder={
                   deptFilter === "All"
-                    ? "Search by Employee ID, English or Arabic name..."
-                    : `Search ${deptFilter} doctors by ID or name...`
+                    ? "Search by ID or name..."
+                    : `Search ${deptFilter} doctors...`
                 }
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => {
@@ -795,9 +802,9 @@ export function WeeklyRosterPlanner({
                     handleAddDoctor(suggestions[activeSuggestionIdx]);
                   }
                 }}
-                className="w-full h-11 pl-10 pr-9 bg-[#f8fbf9] border border-[#cbdad5] rounded-xl text-sm font-medium focus:border-[#063b30] focus:bg-white outline-none transition-colors"
+                className="w-full h-11 pl-10 pr-9 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] font-normal text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               {searchQuery && (
                 <button
                   type="button"
@@ -807,14 +814,14 @@ export function WeeklyRosterPlanner({
                     setShowSuggestions(false);
                   }}
                   aria-label="Clear doctor search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#6B7280] hover:text-[#111827] rounded-[4px] cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
 
               {showSuggestions && suggestions.length > 0 && (
-                <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#cbdad5] rounded-xl shadow-[0_16px_40px_-12px_rgba(6,59,48,0.22)] z-50 max-h-64 overflow-y-auto divide-y divide-slate-100">
+                <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#E3E6EA] rounded-[6px] shadow-md z-50 max-h-64 overflow-y-auto divide-y divide-[#E3E6EA]">
                   {suggestions.map((doc, idx) => {
                     const isHighlighted = idx === activeSuggestionIdx;
                     const alreadyAdded = doctors.some(
@@ -826,28 +833,28 @@ export function WeeklyRosterPlanner({
                         type="button"
                         onMouseEnter={() => setActiveSuggestionIdx(idx)}
                         onClick={() => handleAddDoctor(doc)}
-                        className={`w-full text-left px-4 py-2.5 transition-colors flex justify-between items-center text-sm cursor-pointer ${
-                          isHighlighted ? "bg-[#e6f2ee]/75" : "hover:bg-[#f8fbf9]"
+                        className={`w-full text-left px-3.5 py-2.5 flex justify-between items-center gap-3 text-[14px] cursor-pointer ${
+                          isHighlighted ? "bg-[#F6F7F9]" : "hover:bg-[#F6F7F9]"
                         }`}
                       >
-                        <div className="min-w-0 pr-3">
-                          <div className="font-semibold text-slate-900 truncate flex items-center gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[#111827] truncate flex items-center gap-2">
                             <span>{doc.name}</span>
                             {alreadyAdded && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                              <span className="text-[13px] font-normal px-1.5 py-0.5 rounded-[4px] bg-[#F6F7F9] border border-[#E3E6EA] text-[#111827]">
                                 In Grid
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-[#084c3e] font-medium arabic-font mt-0.5">
+                          <div className="text-[13px] text-[#4B5563] font-normal arabic-font mt-0.5" dir="rtl" lang="ar">
                             {doc.arabicName}
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="text-[10px] font-extrabold bg-[#e6f2ee] text-[#063b30] px-2 py-0.5 rounded-full uppercase border border-[#cbdad5]">
+                          <span className="text-[13px] font-normal bg-[#F6F7F9] text-[#111827] px-2 py-0.5 rounded-[4px] border border-[#E3E6EA]">
                             {doc.department}
                           </span>
-                          <div className="text-[10px] text-slate-600 font-mono tabular-nums mt-0.5">
+                          <div className="text-[13px] text-[#4B5563] font-mono tabular-nums mt-0.5">
                             ID: {doc.id}
                           </div>
                         </div>
@@ -864,9 +871,9 @@ export function WeeklyRosterPlanner({
             <button
               type="button"
               onClick={() => setShowManualAdd((prev) => !prev)}
-              className="w-full h-11 px-3 rounded-xl bg-white hover:bg-[#f8fbf9] text-[#063b30] border border-[#cbdad5] text-xs font-bold tactile-press cursor-pointer inline-flex items-center justify-center gap-1.5"
+              className="w-full h-11 px-3 rounded-[6px] bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <UserPlus className="w-3.5 h-3.5" />
+              <UserPlus className="w-4 h-4 text-[#4B5563]" />
               <span>Unlisted Doctor</span>
             </button>
           </div>
@@ -882,9 +889,9 @@ export function WeeklyRosterPlanner({
               onSubmit={handleAddManualDoctor}
               className="overflow-hidden"
             >
-              <div className="p-4 rounded-xl bg-[#e6f2ee]/50 border border-[#cbdad5] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+              <div className="p-4 rounded-[6px] bg-[#F6F7F9] border border-[#E3E6EA] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-700 uppercase block mb-1">
+                  <label className="text-[13px] font-semibold text-[#111827] block mb-1">
                     Employee ID
                   </label>
                   <input
@@ -892,42 +899,43 @@ export function WeeklyRosterPlanner({
                     value={manualId}
                     onChange={(e) => setManualId(e.target.value)}
                     placeholder="e.g. 4012"
-                    className="w-full h-10 px-3 bg-white border border-[#cbdad5] rounded-lg text-xs font-mono outline-none focus:border-[#063b30]"
+                    className="w-full h-10 px-3 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] font-mono outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-700 uppercase block mb-1">
-                    English Name
+                  <label className="text-[13px] font-semibold text-[#111827] block mb-1">
+                    English name
                   </label>
                   <input
                     type="text"
                     value={manualName}
                     onChange={(e) => setManualName(e.target.value)}
                     placeholder="Dr. First Last"
-                    className="w-full h-10 px-3 bg-white border border-[#cbdad5] rounded-lg text-xs outline-none focus:border-[#063b30]"
+                    className="w-full h-10 px-3 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-700 uppercase block mb-1 text-right">
+                  <label className="text-[13px] font-semibold text-[#111827] block mb-1 sm:text-right" dir="rtl" lang="ar">
                     الاسم بالعربية
                   </label>
                   <input
                     type="text"
                     dir="rtl"
+                    lang="ar"
                     value={manualArabicName}
                     onChange={(e) => setManualArabicName(e.target.value)}
                     placeholder="د. الاسم الكامل"
-                    className="w-full h-10 px-3 bg-white border border-[#cbdad5] rounded-lg text-xs text-right outline-none focus:border-[#063b30]"
+                    className="w-full h-10 px-3 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] text-right outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-700 uppercase block mb-1">
+                  <label className="text-[13px] font-semibold text-[#111827] block mb-1">
                     Specialty
                   </label>
                   <select
                     value={manualDept}
                     onChange={(e) => setManualDept(e.target.value)}
-                    className="w-full h-10 px-2.5 bg-white border border-[#cbdad5] rounded-lg text-xs font-semibold outline-none focus:border-[#063b30]"
+                    className="w-full h-10 px-2.5 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] font-normal outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20"
                   >
                     {CANONICAL_SPECIALTIES.map((dept) => (
                       <option key={dept} value={dept}>
@@ -939,17 +947,17 @@ export function WeeklyRosterPlanner({
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    className="flex-1 h-10 px-3 rounded-lg bg-[#063b30] hover:bg-[#042d24] text-white text-xs font-bold tactile-press cursor-pointer inline-flex items-center justify-center gap-1"
+                    className="flex-1 h-10 px-3 rounded-[6px] bg-[#063b30] hover:bg-[#042d24] text-white text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-4 h-4" />
                     <span>Add</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowManualAdd(false)}
-                    className="h-10 px-2.5 rounded-lg bg-white border border-[#cbdad5] text-slate-600 text-xs font-bold cursor-pointer"
+                    className="h-10 px-2.5 rounded-[6px] bg-white border border-[#E3E6EA] text-[#4B5563] text-[13px] font-semibold cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -962,7 +970,7 @@ export function WeeklyRosterPlanner({
           <div
             role="alert"
             aria-live="assertive"
-            className="bg-rose-50 text-rose-900 px-4 py-3 rounded-xl border border-rose-200 flex items-start gap-2.5 text-xs font-semibold"
+            className="bg-rose-50 text-rose-900 px-4 py-3 rounded-[6px] border border-rose-200 flex items-start gap-2.5 text-[13px] font-normal"
           >
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-700 mt-0.5" />
             <span>{errorMsg}</span>
@@ -973,25 +981,23 @@ export function WeeklyRosterPlanner({
         <AnimatePresence>
           {receipt && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.98, y: 4 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              className="bg-[#e6f2ee] border border-[#b5d6c9] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              className="bg-[#F6F7F9] border border-[#E3E6EA] rounded-[6px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#063b30] text-white flex items-center justify-center shrink-0">
-                  <CheckCircle className="w-5 h-5" />
-                </div>
+                <CheckCircle className="w-5 h-5 text-[#063b30] shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#084c3e] block">
-                    Weekly Schedule Saved
+                  <span className="text-[13px] font-semibold text-[#063b30] block">
+                    Weekly schedule saved
                   </span>
-                  <h4 className="text-base font-extrabold text-[#063b30] mt-0.5">
+                  <h4 className="text-[15px] font-semibold text-[#111827] mt-0.5">
                     {receipt.savedCount} shift assignment{receipt.savedCount === 1 ? "" : "s"} saved
                     {receipt.deletedCount > 0 ? ` · ${receipt.deletedCount} removed` : ""}
                   </h4>
-                  <p className="text-xs text-[#084c3e] font-medium mt-0.5">
+                  <p className="text-[13px] text-[#4B5563] font-normal mt-0.5">
                     Updated for {receipt.affectedDates.length} day{receipt.affectedDates.length === 1 ? "" : "s"} this week
                     {receipt.syncedToTodayCount > 0
                       ? ` (including ${receipt.syncedToTodayCount} on duty today)`
@@ -1004,14 +1010,14 @@ export function WeeklyRosterPlanner({
                 <button
                   type="button"
                   onClick={() => setReceipt(null)}
-                  className="px-3.5 py-2 rounded-lg bg-white hover:bg-[#f8fbf9] text-[#063b30] border border-[#b5d6c9] text-xs font-bold tactile-press cursor-pointer"
+                  className="px-3.5 py-2 rounded-[6px] bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] text-[13px] font-semibold cursor-pointer"
                 >
                   Continue Editing
                 </button>
                 <button
                   type="button"
                   onClick={handleStartNewBatch}
-                  className="px-3.5 py-2 rounded-lg bg-[#063b30] hover:bg-[#042d24] text-white text-xs font-bold tactile-press cursor-pointer"
+                  className="px-3.5 py-2 rounded-[6px] bg-[#063b30] hover:bg-[#042d24] text-white text-[13px] font-semibold cursor-pointer"
                 >
                   Start Fresh
                 </button>
@@ -1022,86 +1028,81 @@ export function WeeklyRosterPlanner({
 
         {/* Empty State vs Multi-Doctor 7-Day Planner Grid */}
         {doctors.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-[#cbdad5] bg-[#f8fbf9] p-10 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#e6f2ee] border border-[#cbdad5] text-[#063b30] flex items-center justify-center mx-auto">
-              <Users className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-base font-extrabold text-[#063b30]">
-                No doctors added yet
-              </h3>
-              <p className="text-xs text-slate-600 font-medium mt-1 max-w-md mx-auto">
-                Search for a doctor above to start building the week&apos;s schedule, or choose a specialty and click <strong>Load Scheduled</strong> to view shifts already entered for{" "}
-                <span className="font-mono font-bold text-[#063b30]">
-                  {weekDays[0]?.formattedShort} – {weekDays[6]?.formattedShort}
-                </span>
-                .
-              </p>
-            </div>
+          <div className="rounded-[6px] border border-[#E3E6EA] bg-[#F6F7F9] p-6 text-center">
+            <p className="text-[14px] text-[#4B5563]">
+              No doctors in this week&apos;s schedule yet ({weekDays[0]?.formattedShort} – {weekDays[6]?.formattedShort}).{" "}
+              <button
+                type="button"
+                onClick={handleLoadScheduledDoctors}
+                className="text-[#063b30] font-semibold underline cursor-pointer"
+              >
+                Load scheduled doctors
+              </button>
+            </p>
           </div>
         ) : (
           <>
             {/* Legend Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 bg-[#f8fbf9] border border-[#e4ece9] rounded-xl px-3.5 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-normal text-[#4B5563] bg-[#F6F7F9] border border-[#E3E6EA] rounded-[6px] px-3.5 py-2">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded bg-sky-700 text-white font-bold text-[10px] inline-flex items-center justify-center">M</span>
+                  <span className="w-5 h-5 rounded-[4px] bg-sky-700 text-white font-semibold text-[13px] inline-flex items-center justify-center">M</span>
                   Morning (8a–4p)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded bg-amber-600 text-white font-bold text-[10px] inline-flex items-center justify-center">E</span>
+                  <span className="w-5 h-5 rounded-[4px] bg-amber-600 text-white font-semibold text-[13px] inline-flex items-center justify-center">E</span>
                   Evening (4p–12a)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded bg-emerald-950 text-emerald-100 font-bold text-[10px] inline-flex items-center justify-center">N</span>
+                  <span className="w-5 h-5 rounded-[4px] bg-emerald-950 text-emerald-100 font-semibold text-[13px] inline-flex items-center justify-center">N</span>
                   Night (12a–8a)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="px-1.5 h-5 rounded bg-[#063b30] text-white font-bold text-[10px] inline-flex items-center justify-center">24h</span>
+                  <span className="px-1.5 h-5 rounded-[4px] bg-[#063b30] text-white font-semibold text-[13px] inline-flex items-center justify-center">24h</span>
                   Full Duty
                 </span>
               </div>
-              <span className="font-mono text-[#063b30] font-bold tabular-nums">
+              <span className="font-mono text-[#111827] font-semibold tabular-nums">
                 {doctors.length} Doctor{doctors.length === 1 ? "" : "s"} in Planner
               </span>
             </div>
 
             {/* DESKTOP 7-COLUMN CLINICAL MATRIX (lg+) */}
-            <div className="hidden lg:block overflow-x-auto rounded-xl border border-[#cbdad5]">
+            <div className="hidden lg:block overflow-x-auto rounded-[6px] border border-[#E3E6EA]">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="bg-[#f8fbf9] border-b border-[#cbdad5]">
-                    <th className="py-3 px-4 text-[11px] font-extrabold uppercase tracking-wider text-[#063b30] min-w-[230px] sticky left-0 bg-[#f8fbf9] z-10 border-r border-[#e4ece9]">
+                  <tr className="bg-[#F6F7F9] border-b border-[#E3E6EA]">
+                    <th className="py-3 px-4 text-[13px] font-semibold text-[#111827] min-w-[230px] sticky left-0 bg-[#F6F7F9] z-10 border-r border-[#E3E6EA]">
                       Physician &amp; Quick Fill
                     </th>
                     {weekDays.map((day) => (
                       <th
                         key={day.isoDate}
-                        className={`py-2.5 px-2 text-center border-r last:border-r-0 border-[#e4ece9] min-w-[106px] ${
-                          day.isToday ? "bg-[#e6f2ee]/70" : ""
+                        className={`py-2.5 px-2 text-center border-r last:border-r-0 border-[#E3E6EA] min-w-[106px] ${
+                          day.isToday ? "bg-[#e6f2ee]/60" : ""
                         }`}
                       >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="text-xs font-extrabold text-[#063b30]">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <span className="text-[13px] font-semibold text-[#111827]">
                             {day.englishShort}
                           </span>
                           {day.isToday && (
-                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-[#063b30] text-white">
+                            <span className="text-[13px] font-semibold text-[#063b30]">
                               Today
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] font-bold text-[#084c3e] arabic-font">
+                        <div className="text-[13px] font-normal text-[#4B5563] arabic-font" dir="rtl" lang="ar">
                           {day.arabicWeekday}
                         </div>
-                        <div className="text-[10px] font-mono font-semibold text-slate-500 tabular-nums">
+                        <div className="text-[13px] font-mono font-normal text-[#4B5563] tabular-nums">
                           {day.formattedShort}
                         </div>
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e4ece9]">
+                <tbody className="divide-y divide-[#E3E6EA]">
                   {doctors.map((doc) => {
                     const key = normalizeDocId(doc.id);
                     const isHighlighted = highlightedDoctorId === key;
@@ -1112,24 +1113,24 @@ export function WeeklyRosterPlanner({
                       <tr
                         key={key}
                         className={`transition-colors ${
-                          isHighlighted ? "bg-[#e6f2ee]" : "bg-white hover:bg-[#fbfdfc]"
+                          isHighlighted ? "bg-[#e6f2ee]/40" : "bg-white hover:bg-[#F6F7F9]/60"
                         }`}
                       >
                         {/* Sticky Doctor Column */}
-                        <td className="py-3 px-4 align-top sticky left-0 bg-inherit z-10 border-r border-[#e4ece9]">
+                        <td className="py-3 px-4 align-top sticky left-0 bg-inherit z-10 border-r border-[#E3E6EA]">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-xs font-extrabold text-slate-900 truncate" title={doc.name}>
+                              <div className="text-[14px] font-semibold text-[#111827] truncate" title={doc.name}>
                                 {doc.name}
                               </div>
-                              <div className="text-xs font-bold text-[#084c3e] arabic-font truncate" dir="rtl">
+                              <div className="text-[13px] font-normal text-[#4B5563] arabic-font truncate" dir="rtl" lang="ar">
                                 {doc.arabicName}
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                <span className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#e6f2ee] text-[#063b30] border border-[#cbdad5]">
+                                <span className="text-[13px] font-normal px-2 py-0.5 rounded-[4px] bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA]">
                                   {doc.department}
                                 </span>
-                                <span className="text-[10px] font-mono text-slate-500 tabular-nums">
+                                <span className="text-[13px] font-mono text-[#4B5563] tabular-nums">
                                   #{doc.id}
                                 </span>
                               </div>
@@ -1137,23 +1138,23 @@ export function WeeklyRosterPlanner({
                             <button
                               type="button"
                               onClick={() => handleRemoveDoctorRow(doc.id)}
-                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                              className="p-1 text-[#6B7280] hover:text-rose-700 hover:bg-rose-50 rounded-[4px] cursor-pointer shrink-0"
                               title="Remove from planner view"
                               aria-label={`Remove Dr. ${doc.name} from planner`}
                             >
-                              <X className="w-3.5 h-3.5" />
+                              <X className="w-4 h-4" />
                             </button>
                           </div>
 
                           {/* 1-Tap Row Quick-Fill Buttons */}
-                          <div className="flex flex-wrap items-center gap-1 mt-2.5 pt-2 border-t border-slate-100">
-                            <span className="text-[9px] font-bold uppercase text-slate-400 mr-0.5">
+                          <div className="flex flex-wrap items-center gap-1 mt-2.5 pt-2 border-t border-[#E3E6EA]">
+                            <span className="text-[13px] font-normal text-[#4B5563] mr-0.5">
                               7d:
                             </span>
                             <button
                               type="button"
                               onClick={() => handleFillRow(doc.id, ["Morning shift"])}
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 cursor-pointer"
+                              className="px-1.5 py-0.5 rounded-[4px] text-[13px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 cursor-pointer"
                               title="Assign Morning shift to all 7 days"
                             >
                               All M
@@ -1161,7 +1162,7 @@ export function WeeklyRosterPlanner({
                             <button
                               type="button"
                               onClick={() => handleFillRow(doc.id, ["Evening shift"])}
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 cursor-pointer"
+                              className="px-1.5 py-0.5 rounded-[4px] text-[13px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 cursor-pointer"
                               title="Assign Evening shift to all 7 days"
                             >
                               All E
@@ -1169,7 +1170,7 @@ export function WeeklyRosterPlanner({
                             <button
                               type="button"
                               onClick={() => handleFillRow(doc.id, ["Night shift"])}
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer"
+                              className="px-1.5 py-0.5 rounded-[4px] text-[13px] font-semibold bg-[#F6F7F9] hover:bg-slate-200 text-[#111827] border border-[#E3E6EA] cursor-pointer"
                               title="Assign Night shift to all 7 days"
                             >
                               All N
@@ -1179,7 +1180,7 @@ export function WeeklyRosterPlanner({
                               onClick={() =>
                                 handleFillRow(doc.id, ["Morning shift", "Evening shift", "Night shift"])
                               }
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#e6f2ee] hover:bg-[#d7eae3] text-[#063b30] border border-[#b5d6c9] cursor-pointer"
+                              className="px-1.5 py-0.5 rounded-[4px] text-[13px] font-semibold bg-white hover:bg-[#F6F7F9] text-[#063b30] border border-[#E3E6EA] cursor-pointer"
                               title="Assign 24h Full Duty to all 7 days"
                             >
                               24h
@@ -1187,7 +1188,7 @@ export function WeeklyRosterPlanner({
                             <button
                               type="button"
                               onClick={() => handleFillRow(doc.id, [])}
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-700 border border-slate-200 cursor-pointer ml-auto"
+                              className="px-1.5 py-0.5 rounded-[4px] text-[13px] font-semibold bg-white hover:bg-rose-50 text-[#4B5563] hover:text-rose-700 border border-[#E3E6EA] cursor-pointer ml-auto"
                               title="Clear all 7 days for this doctor"
                             >
                               Clear
@@ -1207,8 +1208,8 @@ export function WeeklyRosterPlanner({
                           return (
                             <td
                               key={day.isoDate}
-                              className={`p-2 align-middle border-r last:border-r-0 border-[#e4ece9] ${
-                                day.isToday ? "bg-[#e6f2ee]/25" : ""
+                              className={`p-2 align-middle border-r last:border-r-0 border-[#E3E6EA] ${
+                                day.isToday ? "bg-[#F6F7F9]" : ""
                               } ${isRemoved ? "bg-rose-50/60" : ""}`}
                             >
                               <div className="grid grid-cols-2 gap-1">
@@ -1222,7 +1223,7 @@ export function WeeklyRosterPlanner({
                                       aria-label={`${doc.name} ${day.isoDate} ${sh.label}`}
                                       title={`${sh.label} (${sh.ar})`}
                                       onClick={() => toggleCellShift(doc.id, day.isoDate, sh.id)}
-                                      className={`h-8 rounded-lg border text-[11px] font-extrabold transition-colors tactile-press cursor-pointer flex items-center justify-center ${
+                                      className={`h-8 rounded-[4px] border text-[13px] font-semibold transition-colors cursor-pointer flex items-center justify-center ${
                                         active ? sh.activeClass : sh.inactiveClass
                                       }`}
                                     >
@@ -1236,10 +1237,10 @@ export function WeeklyRosterPlanner({
                                   aria-label={`${doc.name} ${day.isoDate} 24h Full Duty`}
                                   title="Toggle 24h Full Duty"
                                   onClick={() => toggleCell24h(doc.id, day.isoDate)}
-                                  className={`h-8 rounded-lg border text-[10px] font-extrabold transition-colors tactile-press cursor-pointer flex items-center justify-center ${
+                                  className={`h-8 rounded-[4px] border text-[13px] font-semibold transition-colors cursor-pointer flex items-center justify-center ${
                                     is24h
-                                      ? "bg-[#063b30] text-white border-[#063b30] shadow-2xs"
-                                      : "bg-[#f8fbf9] text-[#063b30] border-[#cbdad5] hover:bg-[#e6f2ee]"
+                                      ? "bg-[#063b30] text-white border-[#063b30]"
+                                      : "bg-white text-[#111827] border-[#E3E6EA] hover:bg-[#F6F7F9]"
                                   }`}
                                 >
                                   24h
@@ -1247,17 +1248,17 @@ export function WeeklyRosterPlanner({
                               </div>
 
                               {/* Subtle Diff Status */}
-                              <div className="h-3.5 mt-1 flex items-center justify-center">
+                              <div className="min-h-[18px] mt-1 flex items-center justify-center">
                                 {isRemoved ? (
-                                  <span className="text-[9px] font-extrabold uppercase text-rose-700">
+                                  <span className="text-[13px] font-semibold text-rose-700">
                                     Removed
                                   </span>
                                 ) : isChanged ? (
-                                  <span className="text-[9px] font-extrabold uppercase text-[#063b30]">
-                                    • Unsaved
+                                  <span className="text-[13px] font-semibold text-[#063b30]">
+                                    Unsaved
                                   </span>
                                 ) : initKey !== "" ? (
-                                  <span className="text-[9px] font-semibold text-emerald-700/80">
+                                  <span className="text-[13px] font-normal text-[#4B5563]">
                                     Saved
                                   </span>
                                 ) : null}
@@ -1286,9 +1287,9 @@ export function WeeklyRosterPlanner({
                 return (
                   <div
                     key={`mob-${key}`}
-                    className="rounded-xl border border-[#cbdad5] bg-white overflow-hidden"
+                    className="rounded-[6px] border border-[#E3E6EA] bg-white overflow-hidden"
                   >
-                    <div className="p-4 bg-[#f8fbf9] flex items-center justify-between gap-3">
+                    <div className="p-4 bg-[#F6F7F9] flex items-center justify-between gap-3">
                       <button
                         type="button"
                         onClick={() =>
@@ -1296,17 +1297,17 @@ export function WeeklyRosterPlanner({
                         }
                         className="flex-1 text-left min-w-0 cursor-pointer"
                       >
-                        <div className="text-sm font-extrabold text-[#063b30] truncate">
+                        <div className="text-[15px] font-semibold text-[#111827] truncate">
                           {doc.name}
                         </div>
-                        <div className="text-xs font-bold text-[#084c3e] arabic-font truncate">
+                        <div className="text-[14px] font-normal text-[#4B5563] arabic-font truncate" dir="rtl" lang="ar">
                           {doc.arabicName}
                         </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#e6f2ee] text-[#063b30] border border-[#cbdad5]">
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                          <span className="text-[13px] font-normal px-2 py-0.5 rounded-[4px] bg-white text-[#111827] border border-[#E3E6EA]">
                             {doc.department}
                           </span>
-                          <span className="text-[10px] font-mono text-slate-600">
+                          <span className="text-[13px] font-mono text-[#4B5563]">
                             {scheduledDaysCount}/7 days
                           </span>
                         </div>
@@ -1315,7 +1316,7 @@ export function WeeklyRosterPlanner({
                         <button
                           type="button"
                           onClick={() => handleRemoveDoctorRow(doc.id)}
-                          className="p-2 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                          className="p-2 text-[#6B7280] hover:text-rose-700 rounded-[6px] cursor-pointer"
                           aria-label={`Remove Dr. ${doc.name}`}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1325,7 +1326,7 @@ export function WeeklyRosterPlanner({
                           onClick={() =>
                             setExpandedMobileIds((prev) => ({ ...prev, [key]: !isExpanded }))
                           }
-                          className="p-2 text-[#063b30] rounded-lg cursor-pointer"
+                          className="p-2 text-[#111827] rounded-[6px] cursor-pointer"
                           aria-label="Toggle doctor schedule"
                         >
                           {isExpanded ? (
@@ -1338,37 +1339,37 @@ export function WeeklyRosterPlanner({
                     </div>
 
                     {isExpanded && (
-                      <div className="p-3 space-y-2.5 border-t border-[#e4ece9]">
+                      <div className="p-3 space-y-2.5 border-t border-[#E3E6EA]">
                         {/* Mobile Row Quick Fill */}
-                        <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-slate-100">
-                          <span className="text-[10px] font-bold uppercase text-slate-500">
-                            Quick Fill 7d:
+                        <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#E3E6EA]">
+                          <span className="text-[13px] font-normal text-[#4B5563]">
+                            Quick fill 7d:
                           </span>
                           <button
                             type="button"
                             onClick={() => handleFillRow(doc.id, ["Morning shift"])}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-50 text-sky-900 border border-sky-200 cursor-pointer"
+                            className="px-2.5 py-1 rounded-[4px] text-[13px] font-semibold bg-sky-50 text-sky-900 border border-sky-200 cursor-pointer"
                           >
                             All Morning
                           </button>
                           <button
                             type="button"
                             onClick={() => handleFillRow(doc.id, ["Evening shift"])}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200 cursor-pointer"
+                            className="px-2.5 py-1 rounded-[4px] text-[13px] font-semibold bg-amber-50 text-amber-900 border border-amber-200 cursor-pointer"
                           >
                             All Evening
                           </button>
                           <button
                             type="button"
                             onClick={() => handleFillRow(doc.id, ["Night shift"])}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-900 border border-slate-300 cursor-pointer"
+                            className="px-2.5 py-1 rounded-[4px] text-[13px] font-semibold bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] cursor-pointer"
                           >
                             All Night
                           </button>
                           <button
                             type="button"
                             onClick={() => handleFillRow(doc.id, [])}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-rose-700 border border-rose-200 cursor-pointer ml-auto"
+                            className="px-2.5 py-1 rounded-[4px] text-[13px] font-semibold bg-white text-rose-700 border border-rose-200 cursor-pointer ml-auto"
                           >
                             Clear
                           </button>
@@ -1384,26 +1385,26 @@ export function WeeklyRosterPlanner({
                           return (
                             <div
                               key={`mob-${key}-${day.isoDate}`}
-                              className={`p-2.5 rounded-xl border ${
+                              className={`p-2.5 rounded-[6px] border ${
                                 isRemoved
                                   ? "border-rose-200 bg-rose-50/50"
                                   : day.isToday
-                                  ? "border-[#b5d6c9] bg-[#e6f2ee]/35"
-                                  : "border-[#e4ece9] bg-[#fbfdfc]"
+                                  ? "border-[#063b30]/40 bg-[#F6F7F9]"
+                                  : "border-[#E3E6EA] bg-white"
                               }`}
                             >
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs font-extrabold text-[#063b30]">
+                                  <span className="text-[13px] font-semibold text-[#111827]">
                                     {day.englishFull} · {day.formattedShort}
                                   </span>
                                   {day.isToday && (
-                                    <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-[#063b30] text-white">
+                                    <span className="text-[13px] font-semibold text-[#063b30]">
                                       Today
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-xs font-bold text-[#084c3e] arabic-font">
+                                <span className="text-[13px] font-normal text-[#4B5563] arabic-font" dir="rtl" lang="ar">
                                   {day.arabicWeekday}
                                 </span>
                               </div>
@@ -1416,7 +1417,7 @@ export function WeeklyRosterPlanner({
                                       type="button"
                                       aria-pressed={active}
                                       onClick={() => toggleCellShift(doc.id, day.isoDate, sh.id)}
-                                      className={`min-h-[44px] rounded-lg border text-xs font-extrabold tactile-press cursor-pointer ${
+                                      className={`min-h-[44px] rounded-[6px] border text-[13px] font-semibold cursor-pointer ${
                                         active ? sh.activeClass : sh.inactiveClass
                                       }`}
                                     >
@@ -1428,10 +1429,10 @@ export function WeeklyRosterPlanner({
                                   type="button"
                                   aria-pressed={is24h}
                                   onClick={() => toggleCell24h(doc.id, day.isoDate)}
-                                  className={`min-h-[44px] rounded-lg border text-xs font-extrabold tactile-press cursor-pointer ${
+                                  className={`min-h-[44px] rounded-[6px] border text-[13px] font-semibold cursor-pointer ${
                                     is24h
                                       ? "bg-[#063b30] text-white border-[#063b30]"
-                                      : "bg-white text-[#063b30] border-[#cbdad5]"
+                                      : "bg-white text-[#111827] border-[#E3E6EA]"
                                   }`}
                                 >
                                   24h
@@ -1450,16 +1451,16 @@ export function WeeklyRosterPlanner({
         )}
 
         {/* Sticky Bottom Summary & Batch Save Bar */}
-        <div className="pt-4 border-t border-[#e4ece9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 font-mono tabular-nums">
-            <span className="px-2.5 py-1 rounded-lg bg-[#e6f2ee] text-[#063b30] border border-[#cbdad5]">
+        <div className="pt-4 border-t border-[#E3E6EA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-[13px] font-normal text-[#4B5563] font-mono tabular-nums">
+            <span className="px-2.5 py-1 rounded-[6px] bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA]">
               {doctors.length} Doctor{doctors.length === 1 ? "" : "s"}
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-[#f8fbf9] text-slate-700 border border-[#cbdad5]">
+            <span className="px-2.5 py-1 rounded-[6px] bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA]">
               {totalScheduledCells} Scheduled Day{totalScheduledCells === 1 ? "" : "s"}
             </span>
             {dirtyCount > 0 && (
-              <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200">
+              <span className="px-2.5 py-1 rounded-[6px] bg-amber-50 text-amber-900 border border-amber-200">
                 {entriesToSave.length} to save
                 {deletionsToApply.length > 0 ? ` · ${deletionsToApply.length} to remove` : ""}
               </span>
@@ -1475,9 +1476,9 @@ export function WeeklyRosterPlanner({
                 onClick={() =>
                   runWithUnsavedGuard("clear the planner grid", handleStartNewBatch)
                 }
-                className="px-4 py-3 rounded-xl bg-[#f8fbf9] hover:bg-slate-100 text-slate-700 border border-[#cbdad5] text-xs font-bold uppercase tactile-press cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
+                className="px-4 h-11 rounded-[6px] bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] text-[14px] font-semibold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4 text-[#4B5563]" />
                 <span>Clear</span>
               </button>
             )}
@@ -1487,7 +1488,7 @@ export function WeeklyRosterPlanner({
               type="button"
               disabled={saving || dirtyCount === 0}
               onClick={handleSaveWeeklyRoster}
-              className="flex-1 sm:flex-initial px-6 h-12 sm:h-13 bg-[#063b30] hover:bg-[#042d24] text-white rounded-xl font-extrabold text-sm sm:text-base tracking-wide tactile-press flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed shadow-sm cursor-pointer"
+              className="flex-1 sm:flex-initial px-5 h-11 bg-[#063b30] hover:bg-[#042d24] text-white rounded-[6px] font-semibold text-[14px] sm:text-[15px] flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
             >
               {saving ? (
                 <>

@@ -100,7 +100,7 @@ describe("Daily vs Weekly Doctors Entry Flow", () => {
     );
 
     // Search for doctor
-    const searchInput = screen.getByLabelText(/Add Doctor to Weekly Grid/i);
+    const searchInput = screen.getByLabelText(/Add doctor/i);
     fireEvent.change(searchInput, { target: { value: "Ahmed" } });
 
     const suggestionBtn = await screen.findByText("Ahmed Hassan");

@@ -64,6 +64,7 @@ import { TableSkeleton, CardGridSkeleton } from "./components/common/TableSkelet
 import { CommandPalette } from "./components/common/CommandPalette.tsx";
 import { EntryModeSelector } from "./components/checkin/EntryModeSelector.tsx";
 import { WeeklyRosterPlanner } from "./components/checkin/WeeklyRosterPlanner.tsx";
+import { EliteLogo } from "./components/common/EliteLogo.tsx";
 import { getActiveHospitalSheetDateStr } from "./utils/timezone.ts";
 
 // Shift definition
@@ -222,7 +223,7 @@ function LiveClock() {
   const formatted = `${day}/${month}/${year} | ${hoursStr}:${minutes}:${seconds} ${ampm}`;
 
   return (
-    <p className="text-[10px] text-emerald-800 font-bold font-mono bg-white/75 px-3 py-1 rounded border border-[#cbdad5]/50 shadow-inner inline-block backdrop-blur-xs">
+    <p className="text-[13px] text-white/90 font-normal font-mono tabular-nums">
       {formatted}
     </p>
   );
@@ -294,10 +295,12 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState<CheckIn | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const [searchFieldError, setSearchFieldError] = useState("");
 
   // Admin Data states
   const [checkins, setCheckins] = useState<CheckIn[]>([]);
   const [loadingCheckins, setLoadingCheckins] = useState(false);
+  const [hasLoadedCheckins, setHasLoadedCheckins] = useState(false);
   const [checkinsError, setCheckinsError] = useState<string | null>(null);
   const [isDeletingCheckin, setIsDeletingCheckin] = useState(false);
   const [isClearingAllCheckins, setIsClearingAllCheckins] = useState(false);
@@ -2132,13 +2135,20 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
         if (res.ok) {
           const data = await res.json();
           if (data.found && data.doctor && data.doctor.isActive !== false && (!data.doctor.department || (CANONICAL_SPECIALTIES as readonly string[]).includes(data.doctor.department))) {
-            setFoundDoctor(data.doctor);
-            setIsManualReg(false);
-            setSearched(true);
-            setErrorMessage("");
-            if (data.doctor.id.toLowerCase() === query.toLowerCase()) {
-              setSuggestions([]);
-              setShowSuggestions(false);
+            const normQ = query.toLowerCase().replace(/^emp\./, "").replace(/^emp/, "");
+            const isExactMatch =
+              data.doctor.id.toLowerCase().replace(/^emp\./, "").replace(/^emp/, "") === normQ ||
+              data.doctor.name.toLowerCase() === query.toLowerCase() ||
+              (data.doctor.arabicName && data.doctor.arabicName.toLowerCase() === query.toLowerCase());
+            if (isExactMatch) {
+              setFoundDoctor(data.doctor);
+              setIsManualReg(false);
+              setSearched(true);
+              setErrorMessage("");
+              if (data.doctor.id.toLowerCase().replace(/^emp\./, "").replace(/^emp/, "") === normQ) {
+                setSuggestions([]);
+                setShowSuggestions(false);
+              }
             }
           }
         }
@@ -2171,6 +2181,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
       toast.error("Network Error", "Unable to load active roster. Please check connection.");
     } finally {
       setLoadingCheckins(false);
+      setHasLoadedCheckins(true);
     }
   };
 
@@ -2396,8 +2407,13 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
   // Auto-search or click search handler
   const handleSearchDoctor = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!inputId.trim()) return;
+    if (!inputId.trim()) {
+      setSearchFieldError("Enter an employee ID or name.");
+      physicianInputRef.current?.focus();
+      return;
+    }
 
+    setSearchFieldError("");
     setErrorMessage("");
     setSubmitSuccess(null);
     
@@ -2445,6 +2461,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
     setManualDept("");
     setSelectedShifts([]);
     setErrorMessage("");
+    setSearchFieldError("");
     setSubmitSuccess(null);
     setSuggestions([]);
     setShowSuggestions(false);
@@ -3471,81 +3488,61 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
   const uniqueDepts = Array.from(new Set(activeRosterCheckins.map((c) => c.department)));
 
   return (
-    <div id="app-root" className="min-h-screen bg-[#e8efec] font-sans flex flex-col text-slate-900">
+    <div id="app-root" className="min-h-screen bg-[#F6F7F9] font-sans flex flex-col text-[#111827]">
       
-      {/* Top Navigation Bar in Swiss Clinical Ledger style */}
-      <header 
-        className="h-20 flex items-center justify-between px-4 sm:px-8 bg-[#dae4e1] border-b border-[#cbdad5] shadow-sm sticky top-0 z-40 relative overflow-hidden"
-        style={{ 
-          backgroundImage: "url('/header_bg.png')",
-          backgroundSize: "cover",
-          backgroundPosition: "center 45%",
-          backgroundRepeat: "no-repeat"
-        }}
-      >
-        {/* Impeccable contrast scrim: solid medical sage on left for AAA typography readability, transparent center allowing the heartbeat ECG and hospital telemetry artwork to shine clearly, balanced soft tint on right for actions */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#dae4e1]/95 via-[#dae4e1]/30 to-[#dae4e1]/80 pointer-events-none z-0"></div>
-        {/* Subtle hospital tech accent line at top */}
-        <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-emerald-600/30 via-emerald-400/50 to-emerald-600/30 pointer-events-none z-0"></div>
-        
-        <div className="flex items-center gap-3 relative z-10">
-          <div className="w-11 h-11 bg-[#063b30] rounded-xl flex items-center justify-center shadow-sm border border-emerald-900/20 overflow-hidden p-1">
-            <img src="/elite_logo.png" alt="Elite Hospital Logo" className="w-8 h-8 object-contain" />
-          </div>
-          <div className="leading-none">
-            <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[#063b30] uppercase">Mohanad's Elite Doctors' Registry</h1>
-            <p className="text-[10px] text-[#084c3e] font-bold tracking-wider uppercase mt-1">All rights reserved to Dr. Mohanad El Ma'moun , MSC</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 sm:gap-5 relative z-10">
-          <div className="text-right hidden md:block leading-none tabular-nums">
-            <LiveClock />
-          </div>
-          {isAdminAuthenticated ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsCommandPaletteOpen(true)}
-                className="hidden sm:inline-flex items-center gap-2 px-3 py-2 bg-white/90 hover:bg-white text-[#063b30] border border-[#cbdad5] text-xs font-bold rounded-lg shadow-2xs tactile-press cursor-pointer"
-                title="Open Quick Command Palette (Cmd+K / Ctrl+K)"
-              >
-                <Command className="w-3.5 h-3.5 text-[#084c3e]" />
-                <span>Quick Jump</span>
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-[#f8fbf9] border border-[#cbdad5] rounded text-emerald-900">⌘K</kbd>
-              </button>
-              <span className="bg-[#e6f2ee] text-[#063b30] text-[10px] font-extrabold px-2.5 py-1.5 rounded-full border border-[#b5d6c9] flex items-center gap-1.5 shadow-2xs">
-                <span className="w-1.5 h-1.5 bg-emerald-600 rounded-full animate-pulse"></span>
-                {adminRole === "coordinator" ? "COORDINATOR ACCESS" : "LIVE OVERVIEW"}
-              </span>
-              <button
-                id="admin-logout-btn"
-                onClick={() => {
-                  setIsAdminAuthenticated(false);
-                  setIsAdminMode(false);
-                  setAdminRole(null);
-                  setAdminPasscode("");
-                  setAdminTab("roster");
-                }}
-                className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-bold rounded-lg shadow-2xs tactile-press uppercase cursor-pointer"
-                title={adminRole === "coordinator" ? "Logout Coordinator" : "Logout Admin"}
-              >
-                {adminRole === "coordinator" ? "COORDINATOR LOGOUT" : "ADMIN LOGOUT"}
-              </button>
+      {/* Flat Brand App Bar */}
+      <header className="bg-[#063b30] text-white sticky top-0 z-40">
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-2.5 sm:min-h-[60px] flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <EliteLogo className="w-7 h-7 text-white shrink-0" title="Elite Hospital" />
+            <div className="min-w-0">
+              <p className="text-[13px] text-white/80 font-normal leading-tight">Elite Hospital</p>
+              <h1 className="text-[16px] font-semibold text-white leading-tight truncate">Doctors Check-In</h1>
             </div>
-          ) : (
-            <button
-              id="admin-login-trigger"
-              onClick={() => setShowAdminLogin(true)}
-              className="px-4 py-2 bg-[#063b30] hover:bg-[#042d24] text-white text-xs font-bold rounded-lg shadow-sm tactile-press uppercase cursor-pointer"
-            >
-              ADMIN PANEL
-            </button>
-          )}
+          </div>
+          <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4">
+            <LiveClock />
+            {isAdminAuthenticated ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCommandPaletteOpen(true)}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/15 text-white border border-white/20 text-[13px] font-semibold rounded-[6px] cursor-pointer"
+                  title="Open Quick Command Palette (Cmd+K / Ctrl+K)"
+                >
+                  <Command className="w-3.5 h-3.5" />
+                  <span>Quick Jump</span>
+                </button>
+                <button
+                  id="admin-logout-btn"
+                  onClick={() => {
+                    setIsAdminAuthenticated(false);
+                    setIsAdminMode(false);
+                    setAdminRole(null);
+                    setAdminPasscode("");
+                    setAdminTab("roster");
+                  }}
+                  className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 text-[13px] font-semibold rounded-[6px] cursor-pointer whitespace-nowrap"
+                  title={adminRole === "coordinator" ? "Logout Coordinator" : "Logout Admin"}
+                >
+                  {adminRole === "coordinator" ? "Logout" : "Logout"}
+                </button>
+              </div>
+            ) : (
+              <button
+                id="admin-login-trigger"
+                onClick={() => setShowAdminLogin(true)}
+                className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 text-[13px] font-semibold rounded-[6px] cursor-pointer whitespace-nowrap"
+              >
+                Admin
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col justify-center">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-center">
         
         {/* Toggle between Patient Check-in and Admin/Coordinator Dashboard if Authenticated */}
         {isAdminAuthenticated && (
@@ -3598,6 +3595,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
               <EntryModeSelector
                 activeSheetDate={activeTodaySheetDate || getActiveHospitalSheetDateStr()}
                 todayCheckinsCount={checkins.length}
+                isLoadingCount={!hasLoadedCheckins}
                 onSelectMode={(mode) => setCheckinEntryMode(mode)}
               />
             ) : checkinEntryMode === "weekly" ? (
@@ -3622,62 +3620,71 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
               className="max-w-2xl mx-auto w-full"
             >
-              <div className="bg-white rounded-2xl border border-[#cbdad5] p-6 sm:p-8 shadow-[0_18px_40px_-20px_rgba(6,59,48,0.16)]">
+              <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-5 sm:p-6">
                 
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-7 border-b border-[#e4ece9]">
-                  <div className="flex items-center gap-3">
+                <div className="pb-4 mb-5 border-b border-[#E3E6EA]">
+                  <div className="flex items-center justify-between gap-2 mb-3">
                     <button
                       id="daily-back-to-modes-btn"
                       type="button"
                       onClick={() => setCheckinEntryMode("select")}
-                      className="p-2.5 rounded-xl bg-[#f8fbf9] hover:bg-[#e6f2ee] text-[#063b30] border border-[#cbdad5] tactile-press cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] text-[13px] font-semibold cursor-pointer"
                       title="Back to Entry Mode Selector"
                       aria-label="Back to Entry Mode Selector"
                     >
                       <ArrowLeft className="w-4 h-4" />
+                      <span>Back</span>
                     </button>
-                    <div className="w-10 h-10 rounded-xl bg-[#e6f2ee] border border-[#cbdad5] text-[#063b30] flex items-center justify-center shrink-0">
-                      <Stethoscope className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#063b30]">Daily Doctor Check-In</h2>
-                      <p className="text-xs text-slate-500 font-medium mt-0.5">Search by Employee ID or Name, then select your duty shifts</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
                     <button
                       id="daily-switch-to-weekly-btn"
                       type="button"
                       onClick={() => setCheckinEntryMode("weekly")}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#063b30] bg-[#e6f2ee] hover:bg-[#d7eae3] border border-[#b5d6c9] px-3 py-1.5 rounded-xl tactile-press cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#111827] bg-white hover:bg-[#F6F7F9] border border-[#E3E6EA] px-3 py-1.5 rounded-[6px] cursor-pointer whitespace-nowrap"
                     >
-                      <CalendarDays className="w-3.5 h-3.5" />
+                      <CalendarDays className="w-4 h-4 text-[#4B5563]" />
                       <span>Weekly Doctors</span>
                     </button>
                   </div>
+                  <h2
+                    className="text-xl font-semibold text-[#111827] w-full"
+                    style={{ textWrap: "balance" }}
+                  >
+                    Daily Doctor Check-In
+                  </h2>
                 </div>
 
-                <div className="space-y-6">
+                <div className="space-y-5">
 
                   {/* STEP 1: Enter ID / Code */}
                   <div className="space-y-2" ref={searchBoxRef}>
-                    <div className="flex justify-between items-center">
-                      <label htmlFor="physician-id-input" className="text-xs font-extrabold text-slate-700 uppercase tracking-wider block cursor-pointer">
-                        Enter Employee ID or Name
+                    <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-4">
+                      <label htmlFor="physician-id-input" className="text-[14px] font-semibold text-[#111827] block cursor-pointer">
+                        Employee ID or name
                       </label>
-                      <span className="text-[#084c3e] font-bold text-xs arabic-font">البحث بالإسم او الكود</span>
+                      <span className="text-[#4B5563] font-normal text-[13px] arabic-font sm:text-right" dir="rtl" lang="ar">
+                        البحث بالإسم او الكود
+                      </span>
                     </div>
 
                     <form onSubmit={handleSearchDoctor} className="flex gap-2">
-                      <div className="relative flex-1">
+                      <div className="relative flex-1 min-w-0">
                         <input
                            ref={physicianInputRef}
                            id="physician-id-input"
                            type="text"
                            value={inputId}
+                           aria-invalid={!!searchFieldError}
+                           aria-describedby={searchFieldError ? "physician-id-error" : undefined}
                            onChange={(e) => {
-                             setInputId(e.target.value);
+                             const nextVal = e.target.value;
+                             setInputId(nextVal);
+                             setSearchFieldError("");
                              setErrorMessage("");
+                             setSearched(false);
+                             setFoundDoctor(null);
+                             setIsManualReg(false);
+                             setSelectedShifts([]);
+                             setSubmitSuccess(null);
                              setActiveSuggestionIdx(0);
                            }}
                            onFocus={() => {
@@ -3695,6 +3702,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                e.preventDefault();
                                const doc = suggestions[activeSuggestionIdx];
                                setInputId(doc.id);
+                               setSearchFieldError("");
                                setFoundDoctor(doc);
                                setIsManualReg(false);
                                setSearched(true);
@@ -3703,26 +3711,28 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                              }
                            }}
                            disabled={submitting || !!submitSuccess}
-                           className="w-full h-14 pl-4 pr-20 bg-[#f8fbf9] border-2 border-[#cbdad5] rounded-xl text-base sm:text-lg font-sans font-medium focus:border-[#063b30] focus:bg-white outline-none transition-colors"
+                           className={`w-full h-11 pl-3.5 pr-16 bg-white border rounded-[6px] text-[15px] font-sans font-normal text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none ${
+                             searchFieldError ? "border-rose-600" : "border-[#E3E6EA]"
+                           }`}
                         />
-                        <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
                           {inputId && !submitting && !submitSuccess && (
                             <button
                               type="button"
                               onClick={handleResetForm}
-                              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                              className="p-1 text-[#6B7280] hover:text-[#111827] rounded-[4px] cursor-pointer"
                               aria-label="Clear search input"
                               title="Clear"
                             >
                               <X className="w-4 h-4" />
                             </button>
                           )}
-                          <Search className="w-5 h-5 text-slate-400 pointer-events-none" />
+                          <Search className="w-4 h-4 text-[#6B7280] pointer-events-none" />
                         </div>
 
                         {/* Search Autocomplete Suggestions Dropdown */}
                         {showSuggestions && suggestions.length > 0 && (
-                          <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#cbdad5] rounded-xl shadow-[0_16px_40px_-12px_rgba(6,59,48,0.22)] z-50 max-h-64 overflow-y-auto divide-y divide-slate-100">
+                          <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#E3E6EA] rounded-[6px] shadow-md z-50 max-h-64 overflow-y-auto divide-y divide-[#E3E6EA]">
                             {suggestions.map((doc, idx) => {
                               const isHighlighted = idx === activeSuggestionIdx;
                               return (
@@ -3732,25 +3742,26 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                   onMouseEnter={() => setActiveSuggestionIdx(idx)}
                                   onClick={() => {
                                     setInputId(doc.id);
+                                    setSearchFieldError("");
                                     setFoundDoctor(doc);
                                     setIsManualReg(false);
                                     setSearched(true);
                                     setSuggestions([]);
                                     setShowSuggestions(false);
                                   }}
-                                  className={`w-full text-left px-4 py-3 transition-colors flex justify-between items-center text-sm cursor-pointer ${
-                                    isHighlighted ? "bg-[#e6f2ee]/75" : "hover:bg-[#f8fbf9]"
+                                  className={`w-full text-left px-3.5 py-2.5 flex justify-between items-center gap-3 text-[14px] cursor-pointer ${
+                                    isHighlighted ? "bg-[#F6F7F9]" : "hover:bg-[#F6F7F9]"
                                   }`}
                                 >
-                                  <div className="text-slate-900 font-semibold min-w-0 pr-3">
+                                  <div className="text-[#111827] font-semibold min-w-0">
                                     <div className="truncate">{doc.name}</div>
-                                    <div className="text-xs text-[#084c3e] font-medium arabic-font mt-0.5">{doc.arabicName}</div>
+                                    <div className="text-[13px] text-[#4B5563] font-normal arabic-font mt-0.5" dir="rtl" lang="ar">{doc.arabicName}</div>
                                   </div>
                                   <div className="text-right shrink-0">
-                                    <span className="text-[10px] font-extrabold bg-[#e6f2ee] text-[#063b30] px-2.5 py-0.5 rounded-full uppercase border border-[#cbdad5]">
+                                    <span className="text-[13px] font-normal bg-[#F6F7F9] text-[#111827] px-2 py-0.5 rounded-[4px] border border-[#E3E6EA]">
                                       {doc.department}
                                     </span>
-                                    <div className="text-[10px] text-slate-600 font-mono tabular-nums mt-1">ID: {doc.id}</div>
+                                    <div className="text-[13px] text-[#4B5563] font-mono tabular-nums mt-1">ID: {doc.id}</div>
                                   </div>
                                 </button>
                               );
@@ -3762,12 +3773,18 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                       <button
                         id="search-doctor-btn"
                         type="submit"
-                        disabled={!inputId.trim() || submitting || !!submitSuccess}
-                        className="h-14 px-5 sm:px-6 bg-[#063b30] hover:bg-[#042d24] text-white font-bold rounded-xl tactile-press flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-sm shadow-xs cursor-pointer"
+                        disabled={submitting || !!submitSuccess}
+                        className="h-11 px-4 sm:px-5 bg-[#063b30] hover:bg-[#042d24] text-white font-semibold rounded-[6px] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-[14px] cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Find Profile
                       </button>
                     </form>
+
+                    {searchFieldError && (
+                      <p id="physician-id-error" role="alert" className="text-[13px] text-rose-700 font-normal">
+                        {searchFieldError}
+                      </p>
+                    )}
                   </div>
 
                   {/* STEP 2: Doctor Profile details (predefined found, or manual entry) */}
@@ -3777,7 +3794,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                        transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
                         className="overflow-hidden"
                       >
                         {foundDoctor ? (() => {
@@ -3786,71 +3803,76 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                           );
                           return (
                             /* Predefined Profile Found Visual Card */
-                            <div className="p-5 sm:p-6 bg-[#e6f2ee] rounded-xl border border-[#b5d6c9] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <h3 className="text-xl sm:text-2xl font-extrabold text-[#063b30] tracking-tight">{foundDoctor.name}</h3>
-                                  {existingTodayCheckin && (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white text-[#063b30] border border-[#b5d6c9]">
-                                      <CheckCircle className="w-3 h-3 text-emerald-700" />
-                                      Checked in today ({formatShiftsForDisplay(existingTodayCheckin.shifts)})
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-lg sm:text-xl text-[#084c3e] font-bold arabic-font" dir="rtl">{foundDoctor.arabicName}</p>
+                            <div className="p-4 bg-[#F6F7F9] rounded-[6px] border border-[#E3E6EA] grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:gap-4">
+                              <div className="min-w-0 max-w-md space-y-1">
+                                <h3 className="text-[17px] font-semibold text-[#111827] leading-snug line-clamp-2">
+                                  {foundDoctor.name}
+                                </h3>
+                                <p className="text-[15px] text-[#374151] font-normal arabic-font" dir="rtl" lang="ar">
+                                  {foundDoctor.arabicName}
+                                </p>
+                                {existingTodayCheckin && (
+                                  <p className="inline-flex items-center gap-1.5 pt-1 text-[13px] font-normal text-[#111827]">
+                                    <CheckCircle className="w-4 h-4 text-[#063b30] shrink-0" />
+                                    <span>Checked in today ({formatShiftsForDisplay(existingTodayCheckin.shifts)})</span>
+                                  </p>
+                                )}
                               </div>
-                              <div className="sm:text-right shrink-0">
-                                <span className="px-3 py-1 bg-white text-[#063b30] border border-[#b5d6c9] text-[10px] font-extrabold rounded-full uppercase tracking-wider font-mono">
+                              <div className="shrink-0 sm:text-right">
+                                <span className="inline-block px-2.5 py-1 bg-white text-[#111827] border border-[#E3E6EA] text-[13px] font-semibold rounded-[6px]">
                                   {foundDoctor.department}
                                 </span>
-                                <p className="text-xs text-[#084c3e] mt-2 font-mono font-bold tabular-nums">Physician ID: {foundDoctor.id}</p>
+                                <p className="text-[13px] text-[#4B5563] mt-1.5 font-mono font-normal tabular-nums">
+                                  ID: {foundDoctor.id}
+                                </p>
                               </div>
                             </div>
                           );
                         })() : isManualReg ? (
-                          /* Manual Entry Form formatted in Geometric style */
-                          <div className="p-6 bg-[#e6f2ee]/50 rounded-xl border border-[#cbdad5] space-y-4">
-                            <div className="flex items-center gap-2 text-[#063b30] font-semibold text-sm">
-                              <AlertCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                          /* Manual Entry Form */
+                          <div className="p-4 bg-[#F6F7F9] rounded-[6px] border border-[#E3E6EA] space-y-4">
+                            <div className="flex items-start gap-2 text-[#111827] text-[14px]">
+                              <AlertCircle className="w-4 h-4 text-[#4B5563] shrink-0 mt-0.5" />
                               <div>
-                                <span className="font-bold">ID Code not found in default catalog.</span>
-                                <p className="text-slate-500 font-medium text-xs">Please manually enter your physician identity to register check-in.</p>
+                                <span className="font-semibold">Doctor not found in registry.</span>
+                                <p className="text-[#4B5563] font-normal text-[13px] mt-0.5">Enter physician details below to check in.</p>
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               <div className="space-y-1">
-                                <label htmlFor="manual-doctor-name" className="text-xs font-bold text-slate-700 uppercase tracking-wider block">English Name</label>
+                                <label htmlFor="manual-doctor-name" className="text-[13px] font-semibold text-[#111827] block">English name</label>
                                 <input
                                   id="manual-doctor-name"
                                   type="text"
                                   placeholder="Dr. First Last"
                                   value={manualName}
                                   onChange={(e) => setManualName(e.target.value)}
-                                  className="w-full px-4 py-2.5 bg-white border border-[#cbdad5] rounded-lg text-sm text-slate-800 focus:border-[#063b30] outline-none"
+                                  className="w-full px-3 py-2 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none"
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label htmlFor="manual-doctor-arabic-name" className="text-xs font-bold text-slate-700 uppercase tracking-wider block text-right">اسم الطبيب (بالعربية)</label>
+                                <label htmlFor="manual-doctor-arabic-name" className="text-[13px] font-semibold text-[#111827] block sm:text-right" dir="rtl" lang="ar">اسم الطبيب (بالعربية)</label>
                                 <input
                                   id="manual-doctor-arabic-name"
                                   type="text"
                                   dir="rtl"
+                                  lang="ar"
                                   placeholder="د. الاسم الكامل"
                                   value={manualArabicName}
                                   onChange={(e) => setManualArabicName(e.target.value)}
-                                  className="w-full px-4 py-2.5 bg-white border border-[#cbdad5] rounded-lg text-sm text-slate-800 focus:border-[#063b30] outline-none text-right font-sans"
+                                  className="w-full px-3 py-2 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none text-right font-sans"
                                 />
                               </div>
                             </div>
 
                             <div className="space-y-1">
-                              <label htmlFor="manual-doctor-dept" className="text-xs font-bold text-slate-700 uppercase tracking-wider block">Department / Specialty</label>
+                              <label htmlFor="manual-doctor-dept" className="text-[13px] font-semibold text-[#111827] block">Department / specialty</label>
                               <select
                                 id="manual-doctor-dept"
                                 value={manualDept}
                                 onChange={(e) => setManualDept(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-white border border-[#cbdad5] rounded-lg text-sm text-slate-800 focus:border-[#063b30] outline-none"
+                                className="w-full px-3 py-2 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none"
                               >
                                 <option value="">-- Choose Specialization / Department --</option>
                                 {COMMON_DEPARTMENTS.map((dept, idx) => (
@@ -3866,74 +3888,86 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                   </AnimatePresence>
 
                   {/* STEP 3: Shift Selection */}
-                  <div className="space-y-3 transition-all duration-200">
+                  <div className="space-y-2.5">
                     <div className="flex flex-wrap justify-between items-center gap-2">
-                      <label className="text-xs font-extrabold text-slate-700 uppercase tracking-wider block">
-                        Shift Assignment (Select Shifts)
-                      </label>
+                      <span className="text-[14px] font-semibold text-[#111827]">
+                        Shifts
+                      </span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={handleToggle24HourDuty}
                           disabled={submitting || !!submitSuccess}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border tactile-press cursor-pointer flex items-center gap-1.5 disabled:opacity-50 ${
+                          className={`px-2.5 py-1 rounded-[6px] text-[13px] font-semibold border cursor-pointer flex items-center gap-1.5 disabled:opacity-50 ${
                             selectedShifts.length === 3
                               ? "bg-[#063b30] text-white border-[#063b30]"
-                              : "bg-[#f8fbf9] text-[#063b30] border-[#cbdad5] hover:bg-[#e6f2ee]"
+                              : "bg-white text-[#111827] border-[#E3E6EA] hover:bg-[#F6F7F9]"
                           }`}
                           title="Toggle all 3 shifts (24-Hour Full Duty)"
                         >
-                          <Clock className="w-3 h-3" />
+                          <Clock className="w-3.5 h-3.5" />
                           <span>24h Full Duty</span>
                         </button>
-                        <span className="text-xs text-[#063b30] bg-[#e6f2ee] border border-[#cbdad5] px-2.5 py-1 rounded-lg font-bold font-mono tabular-nums">
-                          {selectedShifts.length} / 3 SELECTED
+                        <span className="text-[13px] text-[#4B5563] font-mono tabular-nums">
+                          {selectedShifts.length} / 3 selected
                         </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                    <div className="border border-[#E3E6EA] rounded-[6px] divide-y divide-[#E3E6EA] bg-white overflow-hidden">
                       {(() => {
                         const recommendedShiftId = getRecommendedCairoShift();
                         return SHIFT_OPTIONS.map((shift, idx) => {
                           const isSelected = selectedShifts.includes(shift.id);
                           const isRecommended = shift.id === recommendedShiftId;
-                          const ShiftIcon = shift.icon;
                           
                           return (
                             <button
                               id={`shift-card-${shift.id.replace(/\s+/g, "-")}`}
                               key={`shift-${shift.id}-${idx}`}
                               type="button"
-                              aria-pressed={isSelected}
+                              role="checkbox"
+                              aria-checked={isSelected}
                               disabled={submitting || !!submitSuccess}
                               onClick={() => handleToggleShift(shift.id)}
-                              className={`relative flex items-center p-4 rounded-xl border-2 cursor-pointer tactile-press text-left justify-between disabled:opacity-60 ${
-                                isSelected
-                                  ? "border-[#063b30] bg-[#e6f2ee]/60 ring-2 ring-[#063b30]/15 text-[#063b30]"
-                                  : "border-[#cbdad5] bg-[#f8fbf9] hover:border-[#084c3e]/50 hover:bg-white text-slate-700"
+                              className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer disabled:opacity-60 transition-colors ${
+                                isSelected ? "bg-[#F6F7F9]" : "bg-white hover:bg-[#F6F7F9]/60"
                               }`}
                             >
-                              {isRecommended && (
-                                <span className="absolute -top-2.5 left-3 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-[#063b30] text-white shadow-2xs">
-                                  Active Now
-                                </span>
-                              )}
-                              <div className="flex items-center min-w-0">
-                                <div className={`w-5 h-5 rounded-full border-2 mr-3 flex items-center justify-center shrink-0 transition-colors ${
-                                  isSelected ? "border-[#063b30] bg-[#063b30] text-white" : "border-slate-300 bg-white"
-                                }`}>
+                              <div className="flex items-start gap-3 min-w-0 flex-1">
+                                <span
+                                  aria-hidden="true"
+                                  className={`mt-0.5 w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 ${
+                                    isSelected
+                                      ? "border-[#063b30] bg-[#063b30] text-white"
+                                      : "border-[#9CA3AF] bg-white"
+                                  }`}
+                                >
                                   {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                                </div>
-                                <div className="leading-tight min-w-0">
-                                  <span className={`text-sm font-bold flex items-center gap-1.5 ${isSelected ? "text-[#063b30]" : "text-slate-800"}`}>
-                                    <ShiftIcon className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                                    <span className="truncate">{shift.labelEn}</span>
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                    <span className="text-[14px] font-semibold text-[#111827]">
+                                      {shift.labelEn}
+                                    </span>
+                                    {isRecommended && (
+                                      <span className="text-[13px] font-semibold text-[#063b30]">
+                                        Active now
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="block text-[13px] text-[#4B5563] font-normal mt-0.5">
+                                    {shift.descriptionEn}
                                   </span>
-                                  <span className="text-[10px] text-slate-500 block font-medium mt-0.5">{shift.descriptionEn}</span>
                                 </div>
                               </div>
-                              <span className="font-bold text-xs arabic-font shrink-0 ml-2">{shift.labelAr}</span>
+                              <span
+                                className="text-[13px] font-normal text-[#4B5563] arabic-font shrink-0 text-right"
+                                dir="rtl"
+                                lang="ar"
+                              >
+                                {shift.labelAr}
+                              </span>
                             </button>
                           );
                         });
@@ -3943,7 +3977,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
 
                   {/* Errors / Warnings */}
                   {errorMessage && (
-                    <div role="alert" aria-live="assertive" className="bg-rose-50 text-rose-900 px-4 py-3 rounded-xl border border-rose-200 flex items-start gap-2.5 text-xs font-semibold">
+                    <div role="alert" aria-live="assertive" className="bg-rose-50 text-rose-900 px-3.5 py-2.5 rounded-[6px] border border-rose-200 flex items-start gap-2 text-[13px] font-normal">
                       <AlertCircle className="w-4 h-4 shrink-0 text-rose-700 mt-0.5" />
                       <span>{errorMessage}</span>
                     </div>
@@ -3953,20 +3987,18 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                   <AnimatePresence>
                     {submitSuccess && (
                       <motion.div
-                        initial={{ opacity: 0, scale: 0.97, y: 6 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.97, y: -4 }}
-                        transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-                        className="bg-[#e6f2ee] text-[#063b30] border border-[#b5d6c9] rounded-xl p-6 flex flex-col items-center text-center space-y-3.5 relative overflow-hidden"
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                        className="bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] rounded-[6px] p-5 flex flex-col items-center text-center space-y-3 relative overflow-hidden"
                       >
-                        <div className="w-12 h-12 bg-[#063b30] text-white rounded-2xl flex items-center justify-center shadow-sm">
-                          <CheckCircle className="w-6 h-6" />
-                        </div>
+                        <CheckCircle className="w-6 h-6 text-[#063b30]" />
                         <div>
-                          <span className="text-[10px] font-extrabold uppercase text-[#084c3e] tracking-widest block">Attendance Saved Successfully</span>
-                          <h4 className="text-xl font-extrabold text-[#063b30] mt-1">Thank you, Dr. {submitSuccess.doctorName}</h4>
-                          <p className="text-[#084c3e] font-bold text-sm arabic-font mt-0.5" dir="rtl">تم تسجيل حضوركم بنجاح: د. {submitSuccess.doctorArabicName}</p>
-                          <div className="mt-3 inline-flex gap-1.5 flex-wrap justify-center">
+                          <span className="text-[13px] font-semibold text-[#063b30] block">Attendance saved</span>
+                          <h4 className="text-[18px] font-semibold text-[#111827] mt-0.5">Thank you, Dr. {submitSuccess.doctorName}</h4>
+                          <p className="text-[#4B5563] font-normal text-[14px] arabic-font mt-0.5" dir="rtl" lang="ar">تم تسجيل حضوركم بنجاح: د. {submitSuccess.doctorArabicName}</p>
+                          <div className="mt-2.5 inline-flex gap-1.5 flex-wrap justify-center">
                             {(() => {
                               let displayShifts = [...submitSuccess.shifts];
                               if (displayShifts.length === 3 &&
@@ -3976,7 +4008,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                 displayShifts = ["24 shift"];
                               }
                               return displayShifts.map((sh, idx) => (
-                                <span key={`sh-${sh}-${idx}`} className="bg-white text-[#063b30] border border-[#b5d6c9] px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider font-mono">
+                                <span key={`sh-${sh}-${idx}`} className="bg-white text-[#111827] border border-[#E3E6EA] px-2.5 py-0.5 rounded-[6px] text-[13px] font-mono">
                                   {SHIFT_MAP_AR[sh] || sh}
                                 </span>
                               ));
@@ -3988,7 +4020,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                           <button
                             type="button"
                             onClick={handleResetForm}
-                            className="px-4 py-2 bg-[#063b30] hover:bg-[#042d24] text-white text-xs font-bold rounded-lg tactile-press cursor-pointer shadow-2xs"
+                            className="px-4 py-2 bg-[#063b30] hover:bg-[#042d24] text-white text-[13px] font-semibold rounded-[6px] cursor-pointer"
                           >
                             Check In Another Doctor
                           </button>
@@ -4001,7 +4033,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                               }
                               setSubmitSuccess(null);
                             }}
-                            className="px-4 py-2 bg-white hover:bg-[#f8fbf9] text-[#063b30] border border-[#b5d6c9] text-xs font-bold rounded-lg tactile-press cursor-pointer"
+                            className="px-4 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] text-[13px] font-semibold rounded-[6px] cursor-pointer"
                           >
                             Edit My Shifts
                           </button>
@@ -4020,15 +4052,15 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                   </AnimatePresence>
 
                   {/* Bottom Action buttons */}
-                  <div className="flex gap-3 pt-4 border-t border-[#e4ece9]">
+                  <div className="flex gap-3 pt-4 border-t border-[#E3E6EA]">
                     <button
                       id="reset-form-btn"
                       type="button"
                       onClick={handleResetForm}
                       disabled={submitting || !inputId}
-                      className="px-5 py-3.5 bg-[#f8fbf9] hover:bg-slate-100 text-slate-700 font-bold rounded-xl text-xs uppercase border border-[#cbdad5] tactile-press disabled:opacity-40 cursor-pointer"
+                      className="px-4 h-11 bg-white hover:bg-[#F6F7F9] text-[#111827] font-semibold rounded-[6px] text-[14px] border border-[#E3E6EA] disabled:opacity-40 cursor-pointer whitespace-nowrap"
                     >
-                      Reset Form
+                      Reset
                     </button>
                     
                     <button
@@ -4036,17 +4068,17 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                       type="button"
                       disabled={!inputId.trim() || selectedShifts.length === 0 || submitting || !!submitSuccess}
                       onClick={handleSubmitCheckin}
-                      className="flex-1 h-14 sm:h-16 bg-[#063b30] hover:bg-[#042d24] text-white rounded-xl font-extrabold text-base sm:text-lg tracking-wide tactile-press flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed shadow-sm cursor-pointer"
+                      className="flex-1 h-11 bg-[#063b30] hover:bg-[#042d24] text-white rounded-[6px] font-semibold text-[14px] sm:text-[15px] flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                     >
                       {submitting ? (
                         <>
-                          <div className="w-4.5 h-4.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                           <span>Confirming...</span>
                         </>
                       ) : (
                         <>
-                          <CheckCircle className="w-5 h-5" />
-                          <span>Confirm Attendance</span>
+                          <CheckCircle className="w-4 h-4 shrink-0" />
+                          <span>Confirm attendance</span>
                         </>
                       )}
                     </button>
@@ -7223,15 +7255,15 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
             aria-labelledby="admin-auth-modal-title"
           >
             <motion.div
-              initial={{ scale: 0.95 }}
+              initial={{ scale: 0.97 }}
               animate={{ scale: 1 }}
-              exit={{ scale: 0.95 }}
-              className="bg-white rounded-xl max-w-sm w-full border border-slate-200 shadow-xl overflow-hidden"
+              exit={{ scale: 0.97 }}
+              className="bg-white rounded-[8px] max-w-sm w-full border border-[#E3E6EA] shadow-lg overflow-hidden"
             >
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div className="px-5 py-4 border-b border-[#E3E6EA] flex items-center justify-between bg-white">
                 <div className="flex items-center gap-2">
-                  <Lock className="w-4.5 h-4.5 text-[#063b30]" />
-                  <span id="admin-auth-modal-title" className="font-extrabold text-slate-900 text-sm uppercase">AUTHENTICATION REQUIRED</span>
+                  <Lock className="w-4 h-4 text-[#111827]" />
+                  <span id="admin-auth-modal-title" className="font-semibold text-[#111827] text-[15px]">Admin Access</span>
                 </div>
                 <button
                   type="button"
@@ -7240,7 +7272,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                     setAdminPasscode("");
                     setAdminError("");
                   }}
-                  className="text-slate-400 hover:text-slate-600 p-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full hover:bg-slate-200/50 cursor-pointer"
+                  className="text-[#4B5563] hover:text-[#111827] p-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] hover:bg-[#F6F7F9] cursor-pointer"
                   aria-label="Close dialog"
                 >
                   <X className="w-4 h-4" />
@@ -7249,33 +7281,48 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
 
               <form onSubmit={handleAdminLogin} className="p-5 space-y-4">
                 <div className="space-y-1.5">
-                  <label htmlFor="admin-passcode-input" className="text-xs font-bold text-slate-700 uppercase tracking-wider block">Admin / Coordinator Passcode</label>
+                  <label htmlFor="admin-passcode-input" className="text-[14px] font-semibold text-[#111827] block">Passcode</label>
                   <input
                     id="admin-passcode-input"
                     type="password"
-                    placeholder="••••••••"
+                    placeholder="Enter passcode"
                     value={adminPasscode}
-                    onChange={(e) => setAdminPasscode(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg focus:bg-white focus:border-[#063b30] text-slate-900 font-semibold outline-none transition-all text-center tracking-widest text-lg"
+                    onChange={(e) => {
+                      setAdminPasscode(e.target.value);
+                      if (adminError) setAdminError("");
+                    }}
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#E3E6EA] rounded-[6px] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 text-[#111827] font-normal outline-none text-[15px]"
                     autoFocus
                   />
                 </div>
 
                 {adminError && (
-                  <p role="alert" aria-live="assertive" className="text-red-600 font-semibold text-xs flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p role="alert" aria-live="assertive" className="text-rose-700 font-normal text-[13px] flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{adminError}</span>
                   </p>
                 )}
 
-                <button
-                  id="admin-submit-passcode"
-                  type="submit"
-                  disabled={!adminPasscode}
-                  className="w-full bg-[#063b30] hover:bg-[#042d24] text-white font-bold py-2.5 rounded shadow transition-all disabled:opacity-50 text-sm cursor-pointer"
-                >
-                  Unlock Access
-                </button>
+                <div className="flex items-center justify-end gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdminLogin(false);
+                      setAdminPasscode("");
+                      setAdminError("");
+                    }}
+                    className="px-4 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] font-semibold rounded-[6px] text-[14px] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    id="admin-submit-passcode"
+                    type="submit"
+                    className="px-4 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-semibold rounded-[6px] text-[14px] cursor-pointer"
+                  >
+                    Unlock Access
+                  </button>
+                </div>
               </form>
             </motion.div>
           </motion.div>
@@ -8241,10 +8288,11 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
         }}
       />
 
-      {/* Footer Bar in Geometric Balance style */}
-      <footer className="h-10 bg-[#cbdad5] flex items-center px-8 border-t border-[#b2c8c0] justify-between text-[10px] text-[#063b30] font-semibold">
-        <p>All rights reserved to Dr. Mohanad El Ma'moun , MSC</p>
-        <p className="font-bold text-[#063b30] tracking-tighter">ELITE HOSPITAL OS v4.2.1</p>
+      {/* Footer Bar */}
+      <footer className="bg-white border-t border-[#E3E6EA] py-3 px-4 sm:px-6 text-[12px] text-[#4B5563] font-normal">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <p>© 2026 Elite Hospital · Doctors Registry</p>
+        </div>
       </footer>
 
     </div>

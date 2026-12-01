@@ -1,17 +1,17 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Elite Hospital Semantic Design Tokens */
   --color-brand-primary: #063b30;
   --color-brand-dark: #042d24;
   --color-brand-light: #e6f2ee;
-  --color-brand-border: #cbdad5;
-  --color-brand-accent: #084c3e;
-  --color-brand-surface: #f8fbf9;
+  --color-brand-border: #E3E6EA;
+  --color-brand-accent: #063b30;
+  --color-brand-surface: #F6F7F9;
 }
 
 :root {
@@ -19,23 +19,26 @@
   --ease-in-out-expo: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
+body {
+  background-color: #F6F7F9;
+  color: #111827;
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
 .arabic-font {
-  font-family: "Tajawal", "Plus Jakarta Sans", sans-serif;
+  font-family: "Tajawal", ui-sans-serif, system-ui, sans-serif;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Tactile Press Feedback (Emil Kowalski design engineering) */
+/* Subtle press feedback */
 .tactile-press {
-  transition: transform 160ms var(--ease-out-expo), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-.tactile-press:active:not(:disabled) {
-  transform: scale(0.98);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-/* Browser Surfaces (Craft Floor) */
 ::selection {
   background-color: #063b30;
   color: #ffffff;
@@ -46,6 +49,13 @@
   outline-offset: 2px;
 }
 
+/* Prevent double focus ring on inputs/selects that style their own focus border/ring */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
 /* Custom Healthcare Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -53,16 +63,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f4;
+  background: #F6F7F9;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c2d4ce;
+  background: #CBD5E1;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #7ea198;
+  background: #94A3B8;
 }
 
 /* Reduced Motion Support */
