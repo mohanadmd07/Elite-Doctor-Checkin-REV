@@ -2407,7 +2407,8 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
   // Auto-search or click search handler
   const handleSearchDoctor = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!inputId.trim()) {
+    const query = inputId.trim();
+    if (!query) {
       setSearchFieldError("Enter an employee ID or name.");
       physicianInputRef.current?.focus();
       return;
@@ -2416,9 +2417,20 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
     setSearchFieldError("");
     setErrorMessage("");
     setSubmitSuccess(null);
+
+    const isExactDoctorMatch = (doc: Doctor, rawQuery: string) => {
+      const q = rawQuery.trim().toLowerCase();
+      const normQ = q.replace(/^emp\./, "").replace(/^emp/, "");
+      const normDocId = doc.id.toLowerCase().replace(/^emp\./, "").replace(/^emp/, "");
+      return (
+        normDocId === normQ ||
+        doc.name.toLowerCase() === q ||
+        (!!doc.arabicName && doc.arabicName.toLowerCase() === q)
+      );
+    };
     
     try {
-      const res = await fetch(`/api/doctors/${encodeURIComponent(inputId.trim())}`);
+      const res = await fetch(`/api/doctors/${encodeURIComponent(query)}`);
       if (!res.ok) {
         setErrorMessage(`Server error: Status ${res.status} (${res.statusText || "Error"}). Please contact support.`);
         setSearched(true);
@@ -2427,15 +2439,53 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
       }
       const data = await res.json();
       
-      setSearched(true);
-      if (data.found && data.doctor && data.doctor.isActive !== false && (!data.doctor.department || (CANONICAL_SPECIALTIES as readonly string[]).includes(data.doctor.department))) {
+      if (
+        data.found &&
+        data.doctor &&
+        data.doctor.isActive !== false &&
+        (!data.doctor.department || (CANONICAL_SPECIALTIES as readonly string[]).includes(data.doctor.department)) &&
+        isExactDoctorMatch(data.doctor, query)
+      ) {
+        setSearched(true);
         setFoundDoctor(data.doctor);
         setIsManualReg(false);
+        setSuggestions([]);
+        setShowSuggestions(false);
         // Reset manual form fields
         setManualName("");
         setManualArabicName("");
         setManualDept("");
+        return;
+      }
+
+      // Partial query or not exact match: show suggestion list if any matches exist
+      let activeResults: Doctor[] = [];
+      try {
+        const searchRes = await fetch(`/api/doctors/search?q=${encodeURIComponent(query)}`);
+        if (searchRes.ok) {
+          const searchData = await searchRes.json();
+          activeResults = (searchData || []).filter(
+            (d: any) =>
+              d.isActive !== false &&
+              (!d.department || (CANONICAL_SPECIALTIES as readonly string[]).includes(d.department))
+          );
+        }
+      } catch {
+        // Fallback to existing suggestions if search endpoint fails
+        activeResults = suggestions;
+      }
+
+      if (activeResults.length > 0) {
+        setSuggestions(activeResults);
+        setShowSuggestions(true);
+        setActiveSuggestionIdx(0);
+        setFoundDoctor(null);
+        setIsManualReg(false);
+        setSearched(false);
+        setSearchFieldError("Pick a doctor from the list.");
+        physicianInputRef.current?.focus();
       } else {
+        setSearched(true);
         setFoundDoctor(null);
         // Suggest manual registration
         setIsManualReg(true);
@@ -3546,18 +3596,18 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
         
         {/* Toggle between Patient Check-in and Admin/Coordinator Dashboard if Authenticated */}
         {isAdminAuthenticated && (
-          <div className="mb-6 flex justify-center">
-            <div className="bg-white/80 backdrop-blur-xs p-1 rounded-xl flex items-center gap-1 border border-[#cbdad5] shadow-2xs">
+          <div className="mb-5 flex justify-center">
+            <div className="bg-white p-1 rounded-[6px] inline-flex items-center gap-1 border border-[#E3E6EA] max-w-full overflow-x-auto">
               <button
                 onClick={() => setIsAdminMode(false)}
-                className={`px-5 py-2 rounded-lg text-xs font-bold uppercase tactile-press flex items-center gap-2 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-[4px] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   !isAdminMode
-                    ? "bg-[#063b30] text-white shadow-xs"
-                    : "text-emerald-950 hover:bg-[#e6f2ee]/60"
+                    ? "bg-[#063b30] text-white"
+                    : "text-[#4B5563] hover:text-[#111827] hover:bg-[#F6F7F9]"
                 }`}
               >
-                <Stethoscope className="w-4 h-4" />
-                Physician Check-In Screen
+                <Stethoscope className="w-4 h-4 shrink-0" />
+                <span>Physician check-in</span>
               </button>
               <button
                 onClick={() => {
@@ -3567,21 +3617,21 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                     fetchFullDoctorsDatabase(true);
                   }
                 }}
-                className={`px-5 py-2 rounded-lg text-xs font-bold uppercase tactile-press flex items-center gap-2 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-[4px] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   isAdminMode
-                    ? "bg-[#063b30] text-white shadow-xs"
-                    : "text-emerald-950 hover:bg-[#e6f2ee]/60"
+                    ? "bg-[#063b30] text-white"
+                    : "text-[#4B5563] hover:text-[#111827] hover:bg-[#F6F7F9]"
                 }`}
               >
                 {adminRole === "coordinator" ? (
                   <>
-                    <Database className="w-4 h-4" />
-                    Physician Database Management ({fullDoctorList.length})
+                    <Database className="w-4 h-4 shrink-0" />
+                    <span>Physician database ({fullDoctorList.length})</span>
                   </>
                 ) : (
                   <>
-                    <Layers className="w-4 h-4" />
-                    Control Panel Dashboard ({checkins.length})
+                    <Layers className="w-4 h-4 shrink-0" />
+                    <span>Control panel ({checkins.length})</span>
                   </>
                 )}
               </button>
@@ -4103,132 +4153,126 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
             >
               
               {/* Admin Navigation Sub-Tabs */}
-              <div className="bg-white rounded-xl border border-[#cbdad5] p-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-sm">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="border-b border-[#E3E6EA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-5 overflow-x-auto -mb-px min-w-0">
                   {adminRole === "admin" && (
                     <button
+                      type="button"
                       onClick={() => setAdminTab("roster")}
-                      className={`px-4 py-2.5 rounded-lg text-xs font-bold uppercase transition-all flex items-center gap-2 ${
+                      className={`whitespace-nowrap pb-2.5 pt-1 text-[14px] font-semibold border-b-2 transition-colors cursor-pointer shrink-0 ${
                         adminTab === "roster"
-                          ? "bg-[#063b30] text-white shadow-sm"
-                          : "text-slate-600 hover:text-[#063b30] hover:bg-slate-50"
+                          ? "border-[#063b30] text-[#111827]"
+                          : "border-transparent text-[#6B7280] hover:text-[#111827]"
                       }`}
                     >
-                      <Layers className="w-4 h-4" />
-                      <span>Active Roster & Operations</span>
+                      Live roster
                     </button>
                   )}
 
                   <button
+                    type="button"
                     onClick={() => {
                       setAdminTab("database");
                       fetchFullDoctorsDatabase(true);
                     }}
-                    className={`px-4 py-2.5 rounded-lg text-xs font-bold uppercase transition-all flex items-center gap-2 ${
+                    className={`whitespace-nowrap pb-2.5 pt-1 text-[14px] font-semibold border-b-2 transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                       adminTab === "database"
-                        ? "bg-[#063b30] text-white shadow-sm"
-                        : "text-slate-600 hover:text-[#063b30] hover:bg-slate-50"
+                        ? "border-[#063b30] text-[#111827]"
+                        : "border-transparent text-[#6B7280] hover:text-[#111827]"
                     }`}
                   >
-                    <Database className="w-4 h-4" />
-                    <span>Physician Database Management ({fullDoctorList.length})</span>
+                    <span>Physician database ({fullDoctorList.length})</span>
                     {adminRole === "coordinator" && (
-                      <span className="ml-1.5 bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded font-mono font-bold border border-emerald-400/30">
-                        COORDINATOR ACCESS
+                      <span className="text-[13px] font-normal text-[#4B5563]">
+                        · Coordinator
                       </span>
                     )}
                   </button>
 
                   {adminRole === "admin" && (
-                    <>
-                      <button
-                        onClick={() => {
-                          setAdminTab("duplicates");
-                          fetchFullDoctorsDatabase(true);
-                        }}
-                        className={`px-4 py-2.5 rounded-lg text-xs font-bold uppercase tactile-press flex items-center gap-2 cursor-pointer ${
-                          adminTab === "duplicates"
-                            ? "bg-amber-700 text-white shadow-sm"
-                            : "text-amber-900 hover:bg-amber-50"
-                        }`}
-                      >
-                        <Copy className="w-4 h-4 text-amber-600" />
-                        <span>Duplicated IDs</span>
-                        {duplicateGroups.length > 0 && (
-                          <span className="ml-1 bg-rose-600 text-white text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full font-bold shadow-xs">
-                            {duplicateGroups.length}
-                          </span>
-                        )}
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminTab("duplicates");
+                        fetchFullDoctorsDatabase(true);
+                      }}
+                      className={`whitespace-nowrap pb-2.5 pt-1 text-[14px] font-semibold border-b-2 transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                        adminTab === "duplicates"
+                          ? "border-[#063b30] text-[#111827]"
+                          : "border-transparent text-[#6B7280] hover:text-[#111827]"
+                      }`}
+                    >
+                      <span>Duplicated IDs</span>
+                      {duplicateGroups.length > 0 && (
+                        <span className="text-[13px] font-mono tabular-nums text-rose-700">
+                          ({duplicateGroups.length})
+                        </span>
+                      )}
+                    </button>
                   )}
 
                   <button
+                    type="button"
                     onClick={() => {
                       setAdminTab("calls");
                       fetchDoctorCalls();
                     }}
-                    className={`px-4 py-2.5 rounded-lg text-xs font-bold uppercase tactile-press flex items-center gap-2 cursor-pointer ${
+                    className={`whitespace-nowrap pb-2.5 pt-1 text-[14px] font-semibold border-b-2 transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                       adminTab === "calls"
-                        ? "bg-[#063b30] text-white shadow-sm"
-                        : "text-slate-700 hover:text-[#063b30] hover:bg-[#f8fbf9]"
+                        ? "border-[#063b30] text-[#111827]"
+                        : "border-transparent text-[#6B7280] hover:text-[#111827]"
                     }`}
                   >
-                    <PhoneCall className={`w-4 h-4 ${adminTab === "calls" ? "text-emerald-300" : "text-[#084c3e]"}`} />
-                    <span>Doctor Calls</span>
+                    <span>Doctor calls</span>
                     {doctorCalls.length > 0 && (
-                      <span className="ml-1 bg-emerald-600 text-white text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full font-bold shadow-xs">
-                        {doctorCalls.length}
+                      <span className="text-[13px] font-mono tabular-nums text-[#4B5563]">
+                        ({doctorCalls.length})
                       </span>
                     )}
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setAdminTab("prayer");
                       fetchPrayerStatus();
                     }}
-                    className={`px-4 py-2.5 rounded-lg text-xs font-bold uppercase tactile-press flex items-center gap-2 cursor-pointer ${
+                    className={`whitespace-nowrap pb-2.5 pt-1 text-[14px] font-semibold border-b-2 transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                       adminTab === "prayer"
-                        ? "bg-[#063b30] text-white shadow-sm"
-                        : "text-slate-700 hover:text-[#063b30] hover:bg-[#f8fbf9]"
+                        ? "border-[#063b30] text-[#111827]"
+                        : "border-transparent text-[#6B7280] hover:text-[#111827]"
                     }`}
                   >
-                    <Moon className={`w-4 h-4 ${adminTab === "prayer" ? "text-emerald-300" : "text-[#084c3e]"}`} />
-                    <span>Prayer Times</span>
-                    {prayerStatus?.isPaused ? (
-                      <span className="ml-1 bg-amber-100 text-amber-950 border border-amber-300 text-[10px] font-mono px-2 py-0.5 rounded-full font-bold">
-                        PAUSED
-                      </span>
-                    ) : (
-                      <span className="ml-1 bg-emerald-600 text-white text-[10px] font-mono px-2 py-0.5 rounded-full font-bold">
-                        LIVE
-                      </span>
-                    )}
+                    <span>Prayer times</span>
+                    <span className="text-[13px] font-normal text-[#4B5563]">
+                      {prayerStatus?.isPaused ? "· Paused" : "· Live"}
+                    </span>
                   </button>
                 </div>
 
                 {adminTab === "database" && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 pb-2 sm:pb-1.5 shrink-0">
                     <button
+                      type="button"
                       onClick={handleOpenAddDoctor}
-                      className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
+                      className="px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-semibold text-[13px] rounded-[6px] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <UserPlus className="w-4 h-4" />
-                      <span>ADD NEW PHYSICIAN</span>
+                      <span>Add physician</span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={downloadPhysiciansDatabaseXLS}
                       disabled={isDownloadingDatabase}
-                      className="px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                      className="px-3.5 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] font-semibold text-[13px] rounded-[6px] transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                       {isDownloadingDatabase ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        <FileSpreadsheet className="w-4 h-4" />
+                        <FileSpreadsheet className="w-4 h-4 text-[#4B5563]" />
                       )}
-                      <span>{isDownloadingDatabase ? "DOWNLOADING..." : "DOWNLOAD DATABASE XLS"}</span>
+                      <span>{isDownloadingDatabase ? "Downloading..." : "Download XLS"}</span>
                     </button>
                   </div>
                 )}
@@ -4238,28 +4282,28 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                 /* ======================================================= */
                 /*           PHYSICIAN DATABASE MANAGEMENT TAB             */
                 /* ======================================================= */
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {/* Search, Specialty Filter & Add Physician Header */}
-                  <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm space-y-4">
-                    <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-                      <div className="flex flex-col sm:flex-row gap-3 flex-1">
-                        <div className="relative flex-1">
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                      <div className="flex flex-col sm:flex-row gap-2.5 flex-1 min-w-0">
+                        <div className="relative flex-1 min-w-0">
                           <input
                             type="text"
-                            placeholder="Search database by ID, English Name, Arabic Name, or Phone..."
+                            placeholder="Search by ID, name, or phone..."
                             value={dbSearch}
                             onChange={(e) => setDbSearch(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-[#cbdad5] rounded-lg text-sm text-slate-800 focus:bg-white focus:border-[#063b30] outline-none transition-all"
+                            className="w-full pl-9 pr-4 py-2 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none"
                           />
-                          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
 
                         <select
                           value={dbDeptFilter}
                           onChange={(e) => setDbDeptFilter(e.target.value)}
-                          className="bg-[#f8fbf9] border border-[#cbdad5] text-[#063b30] font-bold text-xs uppercase px-3.5 py-2.5 rounded-lg outline-none focus:border-[#063b30] cursor-pointer"
+                          className="w-full sm:w-auto max-w-full bg-white border border-[#E3E6EA] text-[#111827] font-normal text-[13px] px-3 py-2 rounded-[6px] outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 cursor-pointer"
                         >
-                          <option value="All">All Specialities ({fullDoctorList.length})</option>
+                          <option value="All">All specialities ({fullDoctorList.length})</option>
                           {Array.from(new Set(fullDoctorList.map(d => d.department))).sort().map((dept, idx) => (
                             <option key={`dbdept-${dept}-${idx}`} value={dept}>{dept}</option>
                           ))}
@@ -4269,25 +4313,25 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                           aria-label="Filter by phone coverage"
                           value={dbPhoneFilter}
                           onChange={(e) => setDbPhoneFilter(e.target.value as "all" | "has_phone" | "missing_phone")}
-                          className="bg-[#f8fbf9] border border-[#cbdad5] text-[#063b30] font-bold text-xs uppercase px-3 py-2.5 rounded-lg outline-none focus:border-[#063b30] cursor-pointer"
+                          className="w-full sm:w-auto max-w-full bg-white border border-[#E3E6EA] text-[#111827] font-normal text-[13px] px-3 py-2 rounded-[6px] outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 cursor-pointer"
                         >
-                          <option value="all">All Phones</option>
-                          <option value="has_phone">Has Phone</option>
-                          <option value="missing_phone">Missing Phone</option>
+                          <option value="all">All phones</option>
+                          <option value="has_phone">Has phone</option>
+                          <option value="missing_phone">Missing phone</option>
                         </select>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3 shrink-0">
                         <button
                           onClick={handleOpenAddDoctor}
-                          className="px-4 py-2.5 bg-[#063b30] hover:bg-[#084c3e] text-white font-bold text-xs uppercase tracking-wider rounded-lg shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
+                          className="px-4 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-semibold text-[13px] rounded-[6px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                         >
-                          <UserPlus className="w-4 h-4 text-emerald-400" />
-                          <span>+ ADD NEW PHYSICIAN</span>
+                          <UserPlus className="w-4 h-4" />
+                          <span>Add physician</span>
                         </button>
 
-                        <span className="text-xs font-bold text-[#063b30] bg-[#e6f2ee] px-3.5 py-2.5 rounded-lg border border-[#cbdad5] font-mono">
-                          Showing {filteredDbDoctors.length} of {fullDoctorList.length} Physicians
+                        <span className="text-[13px] font-normal text-[#4B5563] font-mono tabular-nums">
+                          {filteredDbDoctors.length} of {fullDoctorList.length} physicians
                         </span>
                       </div>
                     </div>
@@ -4295,27 +4339,24 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
 
                   {/* Batch Selection Action Bar */}
                   {selectedDbDoctorIds.length > 0 && (
-                    <div className="bg-rose-50 border-2 border-rose-200 p-4 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm animate-fadeIn">
-                      <div className="flex items-center gap-2.5 text-rose-900 font-bold text-sm">
-                        <span className="bg-rose-600 text-white font-mono text-xs font-bold px-2.5 py-0.5 rounded-full">
-                          {selectedDbDoctorIds.length}
-                        </span>
-                        <span>Physician(s) Selected for Batch Operation</span>
+                    <div className="bg-rose-50 border border-rose-200 p-4 rounded-[6px] flex flex-col sm:flex-row items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-rose-900 font-semibold text-[14px]">
+                        <span>{selectedDbDoctorIds.length} selected</span>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
                         <button
                           onClick={handleOpenBatchDeleteModal}
                           disabled={isDeletingDoctor}
-                          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold text-xs uppercase rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-[13px] rounded-[6px] flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Delete Selected ({selectedDbDoctorIds.length})</span>
+                          <Trash2 className="w-4 h-4" />
+                          <span>Delete selected ({selectedDbDoctorIds.length})</span>
                         </button>
                         <button
                           onClick={() => setSelectedDbDoctorIds([])}
-                          className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-lg border border-slate-300 transition-colors cursor-pointer"
+                          className="px-3.5 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] font-semibold text-[13px] rounded-[6px] border border-[#E3E6EA] cursor-pointer"
                         >
-                          Deselect All
+                          Deselect all
                         </button>
                       </div>
                     </div>
@@ -4323,14 +4364,14 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
 
                   {/* Database Error Banner */}
                   {databaseError && (
-                    <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3.5 rounded-xl flex items-center justify-between text-xs font-semibold shadow-xs">
+                    <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3.5 rounded-[6px] flex items-center justify-between text-[13px] font-normal">
                       <div className="flex items-center gap-2">
                         <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         <span>{databaseError}</span>
                       </div>
                       <button
                         onClick={() => fetchFullDoctorsDatabase(true)}
-                        className="px-3 py-1 bg-white border border-rose-300 rounded-lg font-bold hover:bg-rose-100 transition-colors cursor-pointer text-xs"
+                        className="px-3 py-1 bg-white border border-rose-300 rounded-[6px] font-semibold hover:bg-rose-100 cursor-pointer text-[13px]"
                       >
                         Retry
                       </button>
@@ -4338,12 +4379,12 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                   )}
 
                   {/* Database Physicians Table */}
-                  <div className="bg-white rounded-xl border border-[#cbdad5] shadow-sm overflow-hidden">
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] overflow-hidden">
                     <div className="overflow-x-auto max-h-[70vh] overflow-y-auto">
                       <table className="w-full text-left border-collapse">
-                        <thead className="sticky top-0 z-10 shadow-xs">
-                          <tr className="bg-[#063b30] text-white text-[11px] font-bold uppercase tracking-wider">
-                            <th className="py-3.5 px-4 w-10 text-center">
+                        <thead className="sticky top-0 z-10">
+                          <tr className="bg-[#F6F7F9] text-[#111827] border-b border-[#E3E6EA] text-[13px] font-semibold">
+                            <th className="py-3 px-4 w-10 text-center">
                               <input
                                 type="checkbox"
                                 checked={
@@ -4351,20 +4392,20 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                   filteredDbDoctors.every((d) => selectedDbDoctorIds.includes(d.id))
                                 }
                                 onChange={handleSelectAllFilteredDoctors}
-                                className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
+                                className="w-4 h-4 accent-[#063b30] rounded cursor-pointer"
                                 title="Select / Deselect all visible doctors"
                                 aria-label="Select or deselect all visible physicians"
                               />
                             </th>
-                            <th className="py-3.5 px-4">Emp ID</th>
-                            <th className="py-3.5 px-4">English Name</th>
-                            <th className="py-3.5 px-4 text-right">اسم الطبيب (Arabic)</th>
-                            <th className="py-3.5 px-4">Specialty / Dept</th>
-                            <th className="py-3.5 px-4">Phone Number</th>
-                            <th className="py-3.5 px-4 text-center">Actions</th>
+                            <th className="py-3 px-4">Emp ID</th>
+                            <th className="py-3 px-4">English name</th>
+                            <th className="py-3 px-4 text-right">Arabic name</th>
+                            <th className="py-3 px-4">Specialty</th>
+                            <th className="py-3 px-4">Phone</th>
+                            <th className="py-3 px-4 text-center">Actions</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+                        <tbody className="divide-y divide-[#E3E6EA] text-[13px] text-[#111827]">
                           {loadingDatabase && fullDoctorList.length === 0 ? (
                             <tr>
                               <td colSpan={7} className="p-0">
@@ -4376,13 +4417,13 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                               <td colSpan={7} className="py-6">
                                 <EmptyState
                                   icon={Search}
-                                  title={dbSearch || dbDeptFilter !== "All" ? "No Matching Physicians" : "No Physicians Registered"}
+                                  title={dbSearch || dbDeptFilter !== "All" ? "No matching physicians" : "No physicians registered"}
                                   description={
                                     dbSearch || dbDeptFilter !== "All"
                                       ? "No physicians matched your search query or department filter."
-                                      : "No physicians currently exist in the database catalog."
+                                      : "No physicians currently exist in the database."
                                   }
-                                  actionLabel={dbSearch || dbDeptFilter !== "All" ? "Clear Filters" : "+ Add Physician"}
+                                  actionLabel={dbSearch || dbDeptFilter !== "All" ? "Clear filters" : "Add physician"}
                                   onAction={
                                     dbSearch || dbDeptFilter !== "All"
                                       ? () => { setDbSearch(""); setDbDeptFilter("All"); }
@@ -4398,7 +4439,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                 <tr
                                   key={`dbdoc-${doc.id}-${idx}`}
                                   className={`transition-colors ${
-                                    isSelected ? "bg-amber-50/80" : "hover:bg-slate-50"
+                                    isSelected ? "bg-amber-50/70" : "hover:bg-[#F6F7F9]/60"
                                   }`}
                                 >
                                   <td className="py-3 px-4 text-center">
@@ -4406,25 +4447,25 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                       type="checkbox"
                                       checked={isSelected}
                                       onChange={() => handleToggleSelectDoctor(doc.id)}
-                                      className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                                      className="w-4 h-4 accent-[#063b30] rounded cursor-pointer"
                                       aria-label={`Select Dr. ${doc.name}`}
                                     />
                                   </td>
-                                  <td className="py-3 px-4 font-mono font-bold text-[#063b30] tabular-nums">
+                                  <td className="py-3 px-4 font-mono font-normal text-[#111827] tabular-nums">
                                     <button
                                       type="button"
                                       onClick={() => copyToClipboard(doc.id, `ID ${doc.id}`)}
-                                      className="bg-[#f8fbf9] hover:bg-[#e6f2ee] border border-[#cbdad5] px-2 py-0.5 rounded inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                      className="bg-[#F6F7F9] hover:bg-slate-200/70 border border-[#E3E6EA] px-2 py-0.5 rounded-[4px] inline-flex items-center gap-1 cursor-pointer"
                                       title="Click to copy Employee ID"
                                     >
                                       <span>{doc.id}</span>
-                                      <Copy className="w-2.5 h-2.5 opacity-50" />
+                                      <Copy className="w-3 h-3 text-[#6B7280]" />
                                     </button>
                                   </td>
-                                  <td className="py-3 px-4 font-semibold text-slate-900">{doc.name}</td>
-                                  <td className="py-3 px-4 text-right font-bold arabic-font text-slate-800" dir="rtl">{doc.arabicName}</td>
-                                  <td className="py-3 px-4 font-medium text-slate-600">
-                                    <span className="bg-[#e6f2ee] text-[#063b30] px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#cbdad5]">
+                                  <td className="py-3 px-4 font-semibold text-[#111827]">{doc.name}</td>
+                                  <td className="py-3 px-4 text-right font-normal arabic-font text-[#4B5563]" dir="rtl" lang="ar">{doc.arabicName}</td>
+                                  <td className="py-3 px-4 font-normal text-[#111827]">
+                                    <span className="bg-[#F6F7F9] text-[#111827] px-2 py-0.5 rounded-[4px] text-[13px] border border-[#E3E6EA]">
                                       {doc.department}
                                     </span>
                                   </td>
@@ -4434,15 +4475,15 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                         <button
                                           type="button"
                                           onClick={() => copyToClipboard(doc.mobileNumber || "", `Phone ${doc.mobileNumber}`)}
-                                          className="text-emerald-900 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1 w-fit cursor-pointer transition-colors"
+                                          className="text-[#111827] font-normal bg-[#F6F7F9] hover:bg-slate-200/70 px-2 py-0.5 rounded-[4px] border border-[#E3E6EA] flex items-center gap-1 w-fit cursor-pointer"
                                           title="Click to copy phone number"
                                         >
-                                          <Phone className="w-3 h-3 text-emerald-700" />
+                                          <Phone className="w-3 h-3 text-[#4B5563]" />
                                           <span>{doc.mobileNumber}</span>
                                         </button>
                                         <button
                                           onClick={() => handleOpenEditDoctor(doc)}
-                                          className="p-2 min-w-[32px] min-h-[32px] flex items-center justify-center text-slate-500 hover:text-[#063b30] hover:bg-slate-100 rounded transition-colors cursor-pointer"
+                                          className="p-1.5 text-[#4B5563] hover:text-[#111827] hover:bg-[#F6F7F9] rounded-[4px] cursor-pointer"
                                           title="Edit phone number"
                                           aria-label={`Edit phone number for Dr. ${doc.name}`}
                                         >
@@ -4452,33 +4493,33 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                     ) : (
                                       <button
                                         onClick={() => handleOpenEditDoctor(doc)}
-                                        className="text-xs font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 min-h-[32px] rounded border border-emerald-200 flex items-center gap-1 transition-colors cursor-pointer"
+                                        className="text-[13px] font-semibold text-[#111827] hover:bg-[#F6F7F9] bg-white px-2.5 py-1 rounded-[4px] border border-[#E3E6EA] flex items-center gap-1 cursor-pointer"
                                         title="Add phone number for this physician"
                                         aria-label={`Add phone number for Dr. ${doc.name}`}
                                       >
-                                        <Phone className="w-3 h-3 text-emerald-600" />
-                                        <span>+ Add Phone</span>
+                                        <Phone className="w-3 h-3 text-[#4B5563]" />
+                                        <span>Add phone</span>
                                       </button>
                                     )}
                                   </td>
                                   <td className="py-3 px-4 text-center">
-                                    <div className="flex items-center justify-center gap-2">
+                                    <div className="flex items-center justify-center gap-1.5">
                                       <button
                                         onClick={() => handleOpenEditDoctor(doc)}
-                                        className="px-2.5 py-1.5 min-h-[32px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded text-[11px] border border-slate-200 transition-colors flex items-center gap-1 cursor-pointer"
-                                        title="Edit physician details (ID, Names, Specialty, Phone)"
+                                        className="px-2.5 py-1 bg-white hover:bg-[#F6F7F9] text-[#111827] font-semibold rounded-[4px] text-[13px] border border-[#E3E6EA] flex items-center gap-1 cursor-pointer"
+                                        title="Edit physician details"
                                         aria-label={`Edit physician details for Dr. ${doc.name}`}
                                       >
-                                        <Edit className="w-3 h-3 text-slate-600" />
+                                        <Edit className="w-3.5 h-3.5 text-[#4B5563]" />
                                         <span>Edit</span>
                                       </button>
                                       <button
                                         onClick={() => handleOpenSingleDeleteModal(doc)}
-                                        className="p-2 min-w-[32px] min-h-[32px] flex items-center justify-center text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition-colors cursor-pointer"
+                                        className="p-1.5 flex items-center justify-center text-rose-700 hover:bg-rose-50 rounded-[4px] cursor-pointer"
                                         title="Delete physician from database"
                                         aria-label={`Delete physician Dr. ${doc.name} from database`}
                                       >
-                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <Trash2 className="w-4 h-4" />
                                       </button>
                                     </div>
                                   </td>
@@ -4495,58 +4536,53 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                 /* ======================================================= */
                 /*                 DUPLICATED IDS TAB                      */
                 /* ======================================================= */
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {/* Header Banner & Stats */}
-                  <div className="bg-amber-500/10 border-2 border-amber-500/30 rounded-xl p-5 shadow-sm space-y-4">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <div className="p-3 bg-amber-600 text-white rounded-xl shadow-sm">
-                          <Copy className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="text-base font-bold text-amber-950 flex items-center gap-2">
-                            <span>Duplicated Employee IDs Audit & Resolution</span>
-                            <span className="bg-amber-600 text-white text-xs font-mono px-2.5 py-0.5 rounded-full font-bold">
-                              {duplicateGroups.length} Conflict Groups
-                            </span>
-                          </h3>
-                          <p className="text-xs text-amber-900/80 mt-0.5">
-                            Review records sharing identical Employee IDs. Take immediate resolution actions: re-assign unique IDs, keep a specific physician, or remove duplicates.
-                          </p>
-                        </div>
+                  <div className="bg-white border border-[#E3E6EA] rounded-[8px] p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-[16px] font-semibold text-[#111827] flex items-center gap-2 flex-wrap">
+                          <span>Duplicated employee IDs</span>
+                          <span className="bg-[#F6F7F9] border border-[#E3E6EA] text-[#111827] text-[13px] font-mono px-2 py-0.5 rounded-[4px] font-normal">
+                            {duplicateGroups.length} conflict groups
+                          </span>
+                        </h3>
+                        <p className="text-[13px] text-[#4B5563] mt-0.5">
+                          Review records sharing identical employee IDs and keep one or re-assign a unique ID.
+                        </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           onClick={() => fetchFullDoctorsDatabase(true)}
-                          className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs rounded-lg border border-slate-300 shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                          className="px-3.5 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] font-semibold text-[13px] rounded-[6px] border border-[#E3E6EA] flex items-center gap-1.5 cursor-pointer"
                         >
-                          <RefreshCw className="w-3.5 h-3.5 text-slate-600" />
-                          <span>Refresh Audit</span>
+                          <RefreshCw className="w-4 h-4 text-[#4B5563]" />
+                          <span>Refresh audit</span>
                         </button>
                       </div>
                     </div>
 
                     {/* Filter and Search Bar for Duplicates */}
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-amber-200/60">
-                      <div className="flex flex-col sm:flex-row gap-3 flex-1">
-                        <div className="relative flex-1">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-[#E3E6EA]">
+                      <div className="flex flex-col sm:flex-row gap-2.5 flex-1 min-w-0">
+                        <div className="relative flex-1 min-w-0">
                           <input
                             type="text"
-                            placeholder="Search duplicated IDs or physician names..."
+                            placeholder="Search duplicated IDs or names..."
                             value={dupSearch}
                             onChange={(e) => setDupSearch(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2 bg-white border border-amber-300/80 rounded-lg text-sm text-slate-800 focus:border-amber-600 outline-none transition-all"
+                            className="w-full pl-9 pr-4 py-2 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none"
                           />
-                          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
 
                         <select
                           value={dupDeptFilter}
                           onChange={(e) => setDupDeptFilter(e.target.value)}
-                          className="bg-white border border-amber-300/80 text-amber-950 font-bold text-xs uppercase px-3.5 py-2 rounded-lg outline-none focus:border-amber-600 cursor-pointer"
+                          className="w-full sm:w-auto max-w-full bg-white border border-[#E3E6EA] text-[#111827] font-normal text-[13px] px-3 py-2 rounded-[6px] outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 cursor-pointer"
                         >
-                          <option value="All">All Specialities ({duplicateGroups.length} groups)</option>
+                          <option value="All">All specialities ({duplicateGroups.length} groups)</option>
                           {Array.from(
                             new Set(
                               duplicateGroups.flatMap((g) => g.doctors.map((d) => d.department))
@@ -4561,39 +4597,36 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                         </select>
                       </div>
 
-                      <div className="text-xs font-bold text-amber-900 bg-amber-100/80 px-3 py-2 rounded-lg border border-amber-200">
-                        Showing {filteredDuplicateGroups.length} of {duplicateGroups.length} Duplicate Groups
+                      <div className="text-[13px] font-normal text-[#4B5563] font-mono tabular-nums shrink-0">
+                        {filteredDuplicateGroups.length} of {duplicateGroups.length} groups
                       </div>
                     </div>
                   </div>
 
                   {/* Batch Operations Bar for Duplicated Items */}
                   {selectedDupItemKeys.length > 0 && (
-                    <div className="bg-rose-50 border-2 border-rose-200 p-4 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm animate-fadeIn">
-                      <div className="flex items-center gap-2.5 text-rose-900 font-bold text-sm">
-                        <span className="bg-rose-600 text-white font-mono text-xs font-bold px-2.5 py-0.5 rounded-full">
-                          {selectedDupItemKeys.length}
-                        </span>
-                        <span>Duplicate Record(s) Selected for Batch Action</span>
+                    <div className="bg-rose-50 border border-rose-200 p-4 rounded-[6px] flex flex-col sm:flex-row items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-rose-900 font-semibold text-[14px]">
+                        <span>{selectedDupItemKeys.length} duplicate record(s) selected</span>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
                         <button
                           onClick={handleBatchDeleteSelectedDupItems}
                           disabled={isDeletingDoctor}
-                          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold text-xs uppercase rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-[13px] rounded-[6px] flex items-center gap-1.5 cursor-pointer"
                         >
                           {isDeletingDoctor ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
                             <Trash2 className="w-4 h-4" />
                           )}
-                          <span>Delete Selected Duplicate Records</span>
+                          <span>Delete selected</span>
                         </button>
                         <button
                           onClick={() => setSelectedDupItemKeys([])}
-                          className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-lg border border-slate-300 transition-colors cursor-pointer"
+                          className="px-3.5 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] font-semibold text-[13px] rounded-[6px] border border-[#E3E6EA] cursor-pointer"
                         >
-                          Deselect All
+                          Deselect all
                         </button>
                       </div>
                     </div>
@@ -4601,19 +4634,17 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
 
                   {/* List of Duplicate Groups */}
                   {loadingDatabase && fullDoctorList.length === 0 ? (
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-6 shadow-sm">
+                    <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-6">
                       <TableSkeleton rows={4} cols={5} />
                     </div>
                   ) : filteredDuplicateGroups.length === 0 ? (
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-12 text-center space-y-3 shadow-sm">
-                      <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
-                        <CheckCircle className="w-6 h-6" />
-                      </div>
-                      <h4 className="text-lg font-bold text-[#063b30]">No Duplicated IDs Found</h4>
-                      <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-10 text-center space-y-2.5">
+                      <CheckCircle className="w-6 h-6 text-[#063b30] mx-auto" />
+                      <h4 className="text-[16px] font-semibold text-[#111827]">No duplicated IDs found</h4>
+                      <p className="text-[13px] text-[#4B5563] max-w-md mx-auto">
                         {dupSearch || dupDeptFilter !== "All"
-                          ? "No duplicated ID conflict groups match your current filter criteria."
-                          : "All physician records in the database currently have unique Employee IDs!"}
+                          ? "No duplicated ID conflict groups match your current filter."
+                          : "All physician records in the database have unique employee IDs."}
                       </p>
                       {(dupSearch || dupDeptFilter !== "All") && (
                         <button
@@ -4621,9 +4652,9 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                             setDupSearch("");
                             setDupDeptFilter("All");
                           }}
-                          className="mt-2 px-3.5 py-1.5 bg-[#063b30] hover:bg-[#042d24] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                          className="mt-2 px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white text-[13px] font-semibold rounded-[6px] cursor-pointer"
                         >
-                          Clear Filters
+                          Clear filters
                         </button>
                       )}
                     </div>
@@ -4637,30 +4668,30 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                         return (
                           <div
                             key={`dupgroup-${group.normId}-${groupIdx}`}
-                            className="bg-white rounded-xl border-2 border-amber-200/90 shadow-xs overflow-hidden"
+                            className="bg-white rounded-[8px] border border-[#E3E6EA] overflow-hidden"
                           >
                             {/* Duplicate Group Header */}
-                            <div className="bg-amber-50/90 border-b border-amber-200 px-5 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                            <div className="bg-[#F6F7F9] border-b border-[#E3E6EA] px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                               <div className="flex items-center gap-3">
                                 <input
                                   type="checkbox"
                                   checked={isGroupAllSelected}
                                   onChange={() => handleSelectAllGroupDupItems(group.doctors)}
-                                  className="w-4 h-4 accent-amber-600 rounded cursor-pointer mt-0.5 sm:mt-0"
+                                  className="w-4 h-4 accent-[#063b30] rounded cursor-pointer"
                                   title="Select all records in this conflict group"
                                 />
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold uppercase tracking-wider text-amber-900 bg-amber-200/70 border border-amber-300 px-2.5 py-1 rounded font-mono">
-                                    ID Collision: {group.displayId}
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-[13px] font-semibold text-[#111827] font-mono">
+                                    ID collision: {group.displayId}
                                   </span>
-                                  <span className="text-xs font-bold text-amber-800 bg-white px-2 py-0.5 rounded border border-amber-200">
-                                    {group.doctors.length} Physicians Share This ID
+                                  <span className="text-[13px] font-normal text-[#4B5563]">
+                                    ({group.doctors.length} physicians)
                                   </span>
                                 </div>
                               </div>
 
-                              <div className="text-[11px] font-medium text-amber-900/80">
-                                Select "Keep This Record" to automatically retain one physician and remove the duplicates.
+                              <div className="text-[13px] font-normal text-[#4B5563]">
+                                Choose Keep this to retain one record.
                               </div>
                             </div>
 
@@ -4668,17 +4699,17 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                             <div className="overflow-x-auto">
                               <table className="w-full text-left border-collapse">
                                 <thead>
-                                  <tr className="bg-slate-50 text-slate-600 text-[11px] font-bold uppercase border-b border-slate-200">
+                                  <tr className="bg-white text-[#4B5563] text-[13px] font-semibold border-b border-[#E3E6EA]">
                                     <th className="py-2.5 px-4 w-10 text-center">Select</th>
                                     <th className="py-2.5 px-4">Emp ID</th>
-                                    <th className="py-2.5 px-4">English Name</th>
-                                    <th className="py-2.5 px-4 text-right">اسم الطبيب (Arabic)</th>
-                                    <th className="py-2.5 px-4">Specialty / Dept</th>
-                                    <th className="py-2.5 px-4">Phone Number</th>
-                                    <th className="py-2.5 px-4 text-center">Conflict Resolution Actions</th>
+                                    <th className="py-2.5 px-4">English name</th>
+                                    <th className="py-2.5 px-4 text-right">Arabic name</th>
+                                    <th className="py-2.5 px-4">Specialty</th>
+                                    <th className="py-2.5 px-4">Phone</th>
+                                    <th className="py-2.5 px-4 text-center">Actions</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+                                <tbody className="divide-y divide-[#E3E6EA] text-[13px] text-[#111827]">
                                   {group.doctors.map((doc, docIdx) => {
                                     const itemKey = `${doc.id}___${doc.name}`;
                                     const isItemSelected = selectedDupItemKeys.includes(itemKey);
@@ -4687,7 +4718,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                       <tr
                                         key={`dupitem-${group.normId}-${docIdx}`}
                                         className={`transition-colors ${
-                                          isItemSelected ? "bg-amber-50/80" : "hover:bg-slate-50/80"
+                                          isItemSelected ? "bg-amber-50/70" : "hover:bg-[#F6F7F9]/60"
                                         }`}
                                       >
                                         <td className="py-3 px-4 text-center">
@@ -4695,64 +4726,61 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                             type="checkbox"
                                             checked={isItemSelected}
                                             onChange={() => handleToggleSelectDupItem(doc)}
-                                            className="w-4 h-4 accent-amber-600 rounded cursor-pointer"
+                                            className="w-4 h-4 accent-[#063b30] rounded cursor-pointer"
                                           />
                                         </td>
-                                        <td className="py-3 px-4 font-mono font-bold text-amber-900">
-                                          <span className="bg-amber-100/60 border border-amber-200 px-2 py-0.5 rounded">
+                                        <td className="py-3 px-4 font-mono font-normal text-[#111827]">
+                                          <span className="bg-[#F6F7F9] border border-[#E3E6EA] px-2 py-0.5 rounded-[4px]">
                                             {doc.id}
                                           </span>
                                         </td>
-                                        <td className="py-3 px-4 font-bold text-slate-900">
+                                        <td className="py-3 px-4 font-semibold text-[#111827]">
                                           {doc.name}
                                         </td>
-                                        <td className="py-3 px-4 text-right font-medium text-slate-800">
+                                        <td className="py-3 px-4 text-right font-normal text-[#4B5563]" dir="rtl" lang="ar">
                                           {doc.arabicName || doc.name}
                                         </td>
                                         <td className="py-3 px-4">
-                                          <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-[11px] font-medium border border-slate-200">
+                                          <span className="bg-[#F6F7F9] text-[#111827] px-2 py-0.5 rounded-[4px] text-[13px] font-normal border border-[#E3E6EA]">
                                             {doc.department}
                                           </span>
                                         </td>
                                         <td className="py-3 px-4 font-mono tabular-nums">
                                           {doc.mobileNumber ? (
-                                            <span className="text-emerald-800 font-semibold inline-flex items-center gap-1">
-                                              <Phone className="w-3 h-3 text-emerald-600" />
+                                            <span className="text-[#111827] font-normal inline-flex items-center gap-1">
+                                              <Phone className="w-3.5 h-3.5 text-[#4B5563]" />
                                               <span>{doc.mobileNumber}</span>
                                             </span>
                                           ) : (
-                                            <span className="text-slate-400 italic">No Phone</span>
+                                            <span className="text-[#6B7280]">No phone</span>
                                           )}
                                         </td>
                                         <td className="py-3 px-4 text-center">
-                                          <div className="flex items-center justify-center gap-2">
-                                            {/* Keep Only This Record */}
+                                          <div className="flex items-center justify-center gap-1.5">
                                             <button
                                               onClick={() => handleKeepOnlyThisDoctor(doc, group.doctors)}
-                                              className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded text-[11px] transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
+                                              className="px-2.5 py-1 bg-[#063b30] hover:bg-[#042d24] text-white font-semibold rounded-[4px] text-[13px] flex items-center gap-1 cursor-pointer whitespace-nowrap"
                                               title="Keep this physician record and delete all other conflicting entries in this group"
                                             >
                                               <UserCheck className="w-3.5 h-3.5" />
-                                              <span>Keep This</span>
+                                              <span>Keep this</span>
                                             </button>
 
-                                            {/* Edit & Re-assign ID */}
                                             <button
                                               onClick={() => handleOpenEditDoctor(doc)}
-                                              className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded text-[11px] transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
+                                              className="px-2.5 py-1 bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] font-semibold rounded-[4px] text-[13px] flex items-center gap-1 cursor-pointer whitespace-nowrap"
                                               title="Edit physician details or re-assign a unique ID"
                                             >
-                                              <Edit className="w-3.5 h-3.5" />
+                                              <Edit className="w-3.5 h-3.5 text-[#4B5563]" />
                                               <span>Re-assign ID</span>
                                             </button>
 
-                                            {/* Delete Single Entry */}
                                             <button
                                               onClick={() => handleDeleteSingleDupDoctor(doc)}
-                                              className="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded transition-colors cursor-pointer"
+                                              className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-[4px] cursor-pointer"
                                               title="Delete this single duplicate entry"
                                             >
-                                              <Trash2 className="w-3.5 h-3.5" />
+                                              <Trash2 className="w-4 h-4" />
                                             </button>
                                           </div>
                                         </td>
@@ -4772,38 +4800,24 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                 /* ======================================================= */
                 /*               INPATIENT DOCTOR CALLS TAB                */
                 /* ======================================================= */
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {/* Doctor Calls Header Banner */}
-                  <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm">
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-4 sm:p-5">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <div className="p-3 bg-[#e6f2ee] text-[#063b30] rounded-xl border border-emerald-200">
-                          <PhoneCall className="w-6 h-6" />
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-[16px] font-semibold text-[#111827]">Inpatient ward doctor calls</h3>
+                          <span className="text-[13px] font-normal text-[#4B5563]">
+                            {automationStatus?.isPaused ? "· Paused" : "· Active"}
+                          </span>
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-lg font-bold text-slate-900">Inpatient Ward Doctor Calls</h3>
-                            {automationStatus?.isPaused ? (
-                              <span className="bg-amber-100 text-amber-900 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-amber-300 flex items-center gap-1.5 shadow-2xs">
-                                <Pause className="w-2.5 h-2.5 text-amber-600" />
-                                Automation Paused
-                              </span>
-                            ) : (
-                              <span className="bg-emerald-100 text-[#063b30] text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1.5 shadow-2xs">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                Automation Active
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            Real-time inpatient call dispatcher, shift matching (Cairo timezone), and doctor WhatsApp mentions
-                          </p>
-                        </div>
+                        <p className="text-[13px] text-[#4B5563] mt-0.5">
+                          Real-time inpatient call dispatcher and WhatsApp mentions
+                        </p>
                       </div>
 
                       {/* Header Actions: Check, Test, Pause, Refresh */}
                       <div className="flex flex-wrap items-center gap-2">
-                        {/* Check Status Button */}
                         <button
                           onClick={() => {
                             setShowStatusModal(true);
@@ -4811,25 +4825,23 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                             fetchAuditLogs();
                           }}
                           disabled={isCheckingAutomation}
-                          className="px-3 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-lg border border-slate-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          className="px-3 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] font-semibold text-[13px] rounded-[6px] border border-[#E3E6EA] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                           title="Check WhatsApp & Green-API connection state"
                         >
-                          <Activity className={`w-3.5 h-3.5 text-emerald-600 ${isCheckingAutomation ? "animate-spin" : ""}`} />
-                          <span>Check Status</span>
+                          <Activity className={`w-4 h-4 text-[#4B5563] ${isCheckingAutomation ? "animate-spin" : ""}`} />
+                          <span>Check status</span>
                         </button>
 
-                        {/* Fetch Pending Calls Button (Failsafe Poller) */}
                         <button
                           onClick={handlePollQueue}
                           disabled={isPollingQueue}
-                          className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-lg border border-indigo-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                          className="px-3 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] font-semibold text-[13px] rounded-[6px] border border-[#E3E6EA] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           title="Immediately poll Green-API for incoming messages"
                         >
-                          <RefreshCw className={`w-3.5 h-3.5 ${isPollingQueue ? "animate-spin text-indigo-600" : ""}`} />
-                          <span>Fetch Pending</span>
+                          <RefreshCw className={`w-4 h-4 text-[#4B5563] ${isPollingQueue ? "animate-spin" : ""}`} />
+                          <span>Fetch pending</span>
                         </button>
 
-                        {/* Send Custom Doctor Call Button */}
                         <button
                           onClick={() => {
                             const dutyDate = getHospitalDutyDateClient();
@@ -4838,61 +4850,58 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                             setCustomCallSuccess(null);
                             fetchCustomCallPreview({ date: dutyDate });
                           }}
-                          className="px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-bold text-xs rounded-lg tactile-press flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          className="px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-semibold text-[13px] rounded-[6px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                           title="Compose and preview a custom inpatient doctor call message"
                         >
-                          <Send className="w-3.5 h-3.5 text-emerald-300" />
-                          <span>Send Custom Call</span>
+                          <Send className="w-4 h-4" />
+                          <span>Send custom call</span>
                         </button>
 
-                        {/* Send Test Message Button */}
                         <button
                           onClick={handleSendTestMessage}
                           disabled={isSendingTestMessage}
-                          className="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                          className="px-3 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] font-semibold text-[13px] rounded-[6px] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           title="Send a sample test notification to target WhatsApp group"
                         >
                           {isSendingTestMessage ? (
                             <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>Sending Test...</span>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Sending test...</span>
                             </>
                           ) : (
                             <>
-                              <Send className="w-3.5 h-3.5" />
-                              <span>Send Test Message</span>
+                              <Send className="w-4 h-4 text-[#4B5563]" />
+                              <span>Send test</span>
                             </>
                           )}
                         </button>
 
-                        {/* Pause / Resume Automation Button */}
                         <button
                           onClick={handleTogglePauseAutomation}
                           disabled={isTogglingPause}
-                          className={`px-3 py-2 font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50 ${
+                          className={`px-3 py-2 font-semibold text-[13px] rounded-[6px] border flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                             automationStatus?.isPaused
-                              ? "bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700"
-                              : "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                              ? "bg-[#063b30] hover:bg-[#042d24] text-white border-[#063b30]"
+                              : "bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300"
                           }`}
                           title={automationStatus?.isPaused ? "Resume automated dispatching" : "Pause automated dispatching"}
                         >
                           {isTogglingPause ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <Loader2 className="w-4 h-4 animate-spin" />
                           ) : automationStatus?.isPaused ? (
-                            <Play className="w-3.5 h-3.5 text-white" />
+                            <Play className="w-4 h-4" />
                           ) : (
-                            <Pause className="w-3.5 h-3.5 text-amber-700" />
+                            <Pause className="w-4 h-4" />
                           )}
                           <span>{automationStatus?.isPaused ? "Resume" : "Pause"}</span>
                         </button>
 
-                        {/* Refresh Calls Button */}
                         <button
                           onClick={fetchDoctorCalls}
                           disabled={loadingDoctorCalls}
-                          className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg border border-slate-300 transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-xs"
+                          className="px-3 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] font-semibold text-[13px] rounded-[6px] border border-[#E3E6EA] flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                         >
-                          <RefreshCw className={`w-3.5 h-3.5 ${loadingDoctorCalls ? "animate-spin text-emerald-600" : ""}`} />
+                          <RefreshCw className={`w-4 h-4 text-[#4B5563] ${loadingDoctorCalls ? "animate-spin" : ""}`} />
                           <span>Refresh</span>
                         </button>
                       </div>
@@ -4901,44 +4910,34 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
 
                   {/* Paused Warning Banner */}
                   {automationStatus?.isPaused && (
-                    <div className="bg-amber-500/10 border-2 border-amber-500/40 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-950 shadow-xs">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-amber-500 text-white rounded-lg shrink-0">
-                          <Pause className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-xs uppercase tracking-wide text-amber-900">WhatsApp Automation is Currently PAUSED</h4>
-                          <p className="text-xs text-amber-800 mt-0.5">
-                            Calls are being logged in this dashboard, but outgoing WhatsApp messages are blocked until resumed.
-                          </p>
-                        </div>
+                    <div className="bg-amber-50 border border-amber-300 rounded-[6px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-950">
+                      <div>
+                        <h4 className="font-semibold text-[14px] text-amber-950">WhatsApp automation is paused</h4>
+                        <p className="text-[13px] text-amber-900 mt-0.5">
+                          Calls are being logged here, but outgoing WhatsApp messages are paused.
+                        </p>
                       </div>
                       <button
                         onClick={handleTogglePauseAutomation}
                         disabled={isTogglingPause}
-                        className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5 shadow-sm shrink-0"
+                        className="px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-semibold text-[13px] rounded-[6px] flex items-center gap-1.5 shrink-0 cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5" />
-                        <span>Resume Automation</span>
+                        <Play className="w-4 h-4" />
+                        <span>Resume automation</span>
                       </button>
                     </div>
                   )}
 
                   {/* Missing Supabase Table Warning Banner */}
                   {automationStatus?.supabaseTableStatus === "missing_table" && (
-                    <div className="bg-rose-50 border-2 border-rose-300 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-rose-950 shadow-sm">
-                      <div className="flex items-start gap-3">
-                        <div className="p-2.5 bg-rose-600 text-white rounded-lg shrink-0 mt-0.5">
-                          <AlertTriangle className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-xs uppercase tracking-wide text-rose-900">
-                            Supabase Cloud Table "doctor_calls" is Missing!
-                          </h4>
-                          <p className="text-xs text-rose-700 mt-0.5 leading-relaxed">
-                            On Vercel, calls cannot be saved or fetched across server restarts until this table is created. Click "Copy SQL Query" and run it once in your Supabase SQL Editor.
-                          </p>
-                        </div>
+                    <div className="bg-rose-50 border border-rose-300 rounded-[6px] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-rose-950">
+                      <div>
+                        <h4 className="font-semibold text-[14px] text-rose-900">
+                          Supabase table &quot;doctor_calls&quot; is missing
+                        </h4>
+                        <p className="text-[13px] text-rose-800 mt-0.5">
+                          Copy the SQL query and run it once in your Supabase SQL Editor.
+                        </p>
                       </div>
                       <button
                         onClick={() => {
@@ -4946,10 +4945,10 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                           setCopiedSql(true);
                           setTimeout(() => setCopiedSql(false), 3000);
                         }}
-                        className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5 shadow-xs shrink-0 cursor-pointer"
+                        className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[13px] rounded-[6px] flex items-center gap-1.5 shrink-0 cursor-pointer"
                       >
-                        {copiedSql ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4 text-white" />}
-                        <span>{copiedSql ? "SQL Copied to Clipboard!" : "Copy SQL for Supabase"}</span>
+                        {copiedSql ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                        <span>{copiedSql ? "SQL copied" : "Copy SQL"}</span>
                       </button>
                     </div>
                   )}
@@ -5618,7 +5617,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
 
                   {/* Action Feedback Toast */}
                   {callActionFeedback && (
-                    <div className={`p-4 rounded-xl border text-xs flex items-center justify-between gap-3 shadow-sm ${
+                    <div className={`p-3.5 rounded-[6px] border text-[13px] flex items-center justify-between gap-3 ${
                       callActionFeedback.success
                         ? "bg-emerald-50 text-emerald-900 border-emerald-200"
                         : "bg-rose-50 text-rose-900 border-rose-200"
@@ -5629,107 +5628,92 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                         ) : (
                           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         )}
-                        <span className="font-medium">{callActionFeedback.message}</span>
+                        <span className="font-normal">{callActionFeedback.message}</span>
                       </div>
                       <button
                         onClick={() => setCallActionFeedback(null)}
-                        className="text-slate-400 hover:text-slate-600 p-1"
+                        className="text-[#4B5563] hover:text-[#111827] p-1 cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4" />
                       </button>
                     </div>
                   )}
 
-                  {/* 3 KPI Metric Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm flex items-center justify-between">
-                      <div>
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Calls Recorded</p>
-                        <h4 className="text-2xl font-black text-slate-900 mt-1">{doctorCalls.length}</h4>
-                      </div>
-                      <div className="p-3 bg-slate-100 rounded-xl text-slate-700">
-                        <Phone className="w-5 h-5" />
-                      </div>
+                  {/* Plain Figures Row */}
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E3E6EA]">
+                    <div className="px-5 py-4">
+                      <div className="text-[22px] font-semibold text-[#111827] tabular-nums">{doctorCalls.length}</div>
+                      <div className="text-[13px] font-normal text-[#4B5563] mt-0.5">Total calls recorded</div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm flex items-center justify-between">
-                      <div>
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Dispatched to Doctor</p>
-                        <h4 className="text-2xl font-black text-emerald-700 mt-1">
-                          {doctorCalls.filter(c => c.status === "dispatched").length}
-                        </h4>
+                    <div className="px-5 py-4">
+                      <div className="text-[22px] font-semibold text-[#111827] tabular-nums">
+                        {doctorCalls.filter(c => c.status === "dispatched").length}
                       </div>
-                      <div className="p-3 bg-emerald-50 rounded-xl text-emerald-700 border border-emerald-100">
-                        <CheckCircle className="w-5 h-5" />
-                      </div>
+                      <div className="text-[13px] font-normal text-[#4B5563] mt-0.5">Dispatched to doctor</div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm flex items-center justify-between">
-                      <div>
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">No Doctor Present</p>
-                        <h4 className="text-2xl font-black text-amber-600 mt-1">
-                          {doctorCalls.filter(c => c.status === "no_doctor_present").length}
-                        </h4>
+                    <div className="px-5 py-4">
+                      <div className="text-[22px] font-semibold text-[#111827] tabular-nums">
+                        {doctorCalls.filter(c => c.status === "no_doctor_present").length}
                       </div>
-                      <div className="p-3 bg-amber-50 rounded-xl text-amber-600 border border-amber-100">
-                        <AlertTriangle className="w-5 h-5" />
-                      </div>
+                      <div className="text-[13px] font-normal text-[#4B5563] mt-0.5">No doctor present</div>
                     </div>
                   </div>
 
                   {/* Filters & Search Control Bar */}
-                  <div className="bg-white rounded-xl border border-[#cbdad5] p-4 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-3 flex-1">
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
                       {/* Date Filter */}
-                      <div className="flex items-center gap-1.5">
-                        <label className="text-xs font-bold text-slate-600">Date:</label>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <label className="text-[13px] font-semibold text-[#111827]">Date:</label>
                         <input
                           type="date"
                           value={callsDateFilter}
                           onChange={(e) => setCallsDateFilter(e.target.value)}
-                          className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          className="px-2.5 py-1.5 bg-white border border-[#E3E6EA] rounded-[6px] text-[13px] font-normal focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 focus:outline-none"
                         />
                         <button
                           type="button"
                           onClick={() => setCallsDateFilter("")}
-                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          className={`px-2.5 py-1.5 rounded-[6px] text-[13px] font-semibold border cursor-pointer ${
                             callsDateFilter === ""
                               ? "bg-[#063b30] text-white border-[#063b30]"
-                              : "bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100"
+                              : "bg-white text-[#111827] border-[#E3E6EA] hover:bg-[#F6F7F9]"
                           }`}
                         >
-                          All Dates
+                          All dates
                         </button>
                         <button
                           type="button"
                           onClick={() => setCallsDateFilter(getHospitalDutyDateClient())}
-                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-600 border border-slate-300 hover:bg-slate-100 transition-colors cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-[6px] text-[13px] font-semibold bg-white text-[#111827] border border-[#E3E6EA] hover:bg-[#F6F7F9] cursor-pointer"
                         >
                           Today
                         </button>
                       </div>
 
                       {/* Search Bar */}
-                      <div className="relative flex-1 min-w-[200px]">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <div className="relative flex-1 min-w-[180px]">
+                        <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-2.5 pointer-events-none" />
                         <input
                           type="text"
                           value={callsSearch}
                           onChange={(e) => setCallsSearch(e.target.value)}
-                          placeholder="Search room, patient, doctor, barcode..."
-                          className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          placeholder="Search room, patient, doctor..."
+                          className="w-full pl-9 pr-3 py-1.5 bg-white border border-[#E3E6EA] rounded-[6px] text-[13px] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 focus:outline-none"
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {/* Department Filter */}
                       <select
                         value={callsDeptFilter}
                         onChange={(e) => setCallsDeptFilter(e.target.value)}
-                        className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
+                        className="w-full sm:w-auto max-w-full px-3 py-1.5 bg-white border border-[#E3E6EA] rounded-[6px] text-[13px] font-normal focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 focus:outline-none cursor-pointer"
                       >
-                        <option value="All">All Specialties</option>
+                        <option value="All">All specialties</option>
                         {CANONICAL_SPECIALTIES.map(s => (
                           <option key={s} value={s}>{s}</option>
                         ))}
@@ -5739,32 +5723,32 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                       <select
                         value={callsStatusFilter}
                         onChange={(e) => setCallsStatusFilter(e.target.value)}
-                        className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
+                        className="w-full sm:w-auto max-w-full px-3 py-1.5 bg-white border border-[#E3E6EA] rounded-[6px] text-[13px] font-normal focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 focus:outline-none cursor-pointer"
                       >
-                        <option value="All">All Statuses</option>
+                        <option value="All">All statuses</option>
                         <option value="dispatched">Dispatched</option>
-                        <option value="no_doctor_present">No Doctor Present</option>
+                        <option value="no_doctor_present">No doctor present</option>
                         <option value="failed">Failed</option>
                       </select>
                     </div>
                   </div>
 
                   {/* Doctor Calls Table */}
-                  <div className="bg-white rounded-xl border border-[#cbdad5] shadow-sm overflow-hidden">
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] overflow-hidden">
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-[#f0f6f4] border-b border-[#cbdad5] text-slate-700 font-bold uppercase tracking-wider text-[11px]">
+                      <table className="w-full text-left text-[13px]">
+                        <thead className="bg-[#F6F7F9] border-b border-[#E3E6EA] text-[#111827] font-semibold text-[13px]">
                           <tr>
                             <th className="py-3 px-4">Time</th>
-                            <th className="py-3 px-4">Room & Bed</th>
+                            <th className="py-3 px-4">Room</th>
                             <th className="py-3 px-4">Specialty</th>
-                            <th className="py-3 px-4">Patient Information</th>
-                            <th className="py-3 px-4">Assigned / Mentioned Doctor</th>
+                            <th className="py-3 px-4">Patient</th>
+                            <th className="py-3 px-4">Doctor</th>
                             <th className="py-3 px-4">Status</th>
                             <th className="py-3 px-4 text-center">Action</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-[#E3E6EA]">
                           {loadingDoctorCalls && doctorCalls.length === 0 ? (
                             <tr>
                               <td colSpan={7} className="p-0">
@@ -5776,15 +5760,15 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                               <td colSpan={7} className="py-6">
                                 <EmptyState
                                   icon={PhoneCall}
-                                  title="No Doctor Calls Recorded"
+                                  title="No doctor calls recorded"
                                   description={
                                     callsDateFilter || callsSearch || callsDeptFilter !== "All" || callsStatusFilter !== "All"
                                       ? "No recorded calls match current filter criteria."
-                                      : "Incoming calls from WhatsApp group matching \"Category: DoctorCall\" will automatically appear here."
+                                      : "Incoming calls from WhatsApp group will appear here."
                                   }
                                   actionLabel={
                                     callsDateFilter || callsSearch || callsDeptFilter !== "All" || callsStatusFilter !== "All"
-                                      ? "Show All Calls"
+                                      ? "Show all calls"
                                       : undefined
                                   }
                                   onAction={() => {
@@ -5806,51 +5790,44 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                               });
 
                               return (
-                                <tr key={call.id} className="hover:bg-slate-50/80 transition-colors">
-                                  {/* Time */}
-                                  <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
-                                    <div className="font-bold text-slate-800">{timeStr}</div>
-                                    <div className="text-[10px] text-slate-400">{call.callDate}</div>
+                                <tr key={call.id} className="hover:bg-[#F6F7F9]/60 transition-colors">
+                                  <td className="py-3 px-4 font-mono text-[#111827] whitespace-nowrap">
+                                    <div className="font-semibold">{timeStr}</div>
+                                    <div className="text-[13px] text-[#4B5563]">{call.callDate}</div>
                                   </td>
 
-                                  {/* Room */}
                                   <td className="py-3 px-4">
-                                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-black bg-emerald-50 text-emerald-900 border border-emerald-200 font-mono shadow-2xs">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[13px] font-semibold bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] font-mono">
                                       Room {call.room}
                                     </span>
                                   </td>
 
-                                  {/* Specialty */}
                                   <td className="py-3 px-4">
-                                    <div className="font-bold text-slate-800">{call.department}</div>
+                                    <div className="font-semibold text-[#111827]">{call.department}</div>
                                     {call.rawDepartment && call.rawDepartment !== call.department && (
-                                      <div className="text-[10px] text-slate-400 font-arabic">{call.rawDepartment}</div>
+                                      <div className="text-[13px] text-[#4B5563] arabic-font">{call.rawDepartment}</div>
                                     )}
                                   </td>
 
-                                  {/* Patient */}
                                   <td className="py-3 px-4">
-                                    <div className="font-bold text-slate-900">{call.patientName}</div>
-                                    <div className="text-[10px] text-slate-500 font-mono flex items-center gap-1.5 mt-0.5">
-                                      <span>ID: {call.patientBarcode}</span>
-                                      {call.admittingPhysician && call.admittingPhysician !== "N/A" && (
-                                        <span>• Adm: {call.admittingPhysician}</span>
-                                      )}
+                                    <div className="font-semibold text-[#111827]">{call.patientName}</div>
+                                    <div className="text-[13px] text-[#4B5563] font-mono mt-0.5">
+                                      ID: {call.patientBarcode}
+                                      {call.admittingPhysician && call.admittingPhysician !== "N/A" ? ` · Adm: ${call.admittingPhysician}` : ""}
                                     </div>
                                     {call.callerName && call.callerName !== "N/A" && (
-                                      <div className="text-[10px] text-slate-400">By: {call.callerName}</div>
+                                      <div className="text-[13px] text-[#4B5563]">By: {call.callerName}</div>
                                     )}
                                   </td>
 
-                                  {/* Dispatched Doctors */}
                                   <td className="py-3 px-4">
                                     {call.dispatchedDoctors && call.dispatchedDoctors.length > 0 ? (
                                       <div className="space-y-1">
                                         {call.dispatchedDoctors.map((doc: any, dIdx: number) => (
-                                          <div key={dIdx} className="flex items-center gap-1.5">
-                                            <span className="font-bold text-slate-800">{doc.name}</span>
+                                          <div key={dIdx} className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="font-semibold text-[#111827]">{doc.name}</span>
                                             {doc.phone && (
-                                              <span className="font-mono text-[10px] text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                              <span className="font-mono text-[13px] text-[#4B5563] bg-[#F6F7F9] px-1.5 py-0.5 rounded-[4px] border border-[#E3E6EA]">
                                                 {doc.phone}
                                               </span>
                                             )}
@@ -5858,49 +5835,44 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                         ))}
                                       </div>
                                     ) : (
-                                      <span className="text-amber-600 italic text-[11px] font-medium flex items-center gap-1">
-                                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                                      <span className="text-amber-800 text-[13px] font-normal">
                                         No doctor checked in
                                       </span>
                                     )}
                                   </td>
 
-                                  {/* Status Badge */}
                                   <td className="py-3 px-4 whitespace-nowrap">
                                     {call.status === "dispatched" ? (
-                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                        <Check className="w-3 h-3 text-emerald-700" />
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[13px] font-normal bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA]">
+                                        <Check className="w-3.5 h-3.5 text-[#063b30]" />
                                         Dispatched
                                       </span>
                                     ) : call.status === "no_doctor_present" ? (
-                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                        <AlertTriangle className="w-3 h-3 text-amber-600" />
-                                        No Doctor Present
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[13px] font-normal bg-amber-50 text-amber-900 border border-amber-200">
+                                        No doctor present
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                                        <AlertCircle className="w-3 h-3 text-rose-600" />
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[13px] font-normal bg-rose-50 text-rose-800 border border-rose-200">
                                         Failed
                                       </span>
                                     )}
                                   </td>
 
-                                  {/* Actions */}
                                   <td className="py-3 px-4 text-center whitespace-nowrap">
                                     <button
                                       onClick={() => handleRedispatchCall(call.id)}
                                       disabled={redispatchingCallId === call.id}
-                                      className="px-2.5 py-1.5 bg-[#063b30] hover:bg-[#042d24] text-white text-[11px] font-bold rounded-lg transition-colors inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer"
+                                      className="px-2.5 py-1.5 bg-[#063b30] hover:bg-[#042d24] text-white text-[13px] font-semibold rounded-[6px] inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                                       title="Re-check active doctors and re-send alert to WhatsApp group"
                                     >
                                       {redispatchingCallId === call.id ? (
                                         <>
-                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                           <span>Sending...</span>
                                         </>
                                       ) : (
                                         <>
-                                          <Send className="w-3 h-3" />
+                                          <Send className="w-3.5 h-3.5" />
                                           <span>Re-dispatch</span>
                                         </>
                                       )}
@@ -5919,114 +5891,90 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                 /* ======================================================= */
                 /*             PRAYER TIMES WHATSAPP AUTOMATION TAB         */
                 /* ======================================================= */
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {/* Top Header Banner */}
-                  <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm">
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-4 sm:p-5">
                     <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <div className="p-3 bg-[#e6f2ee] text-[#063b30] rounded-xl border border-emerald-200">
-                          <Moon className="w-6 h-6" />
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-[16px] font-semibold text-[#111827]">Alexandria prayer times automation</h3>
+                          <span className="text-[13px] font-normal text-[#4B5563]">
+                            {prayerStatus?.isPaused ? "· Paused" : "· Active"}
+                          </span>
+                          <span className="text-[13px] font-mono text-[#4B5563]">
+                            · Flag: {prayerStatus?.enabled ? "ON" : "OFF"}
+                          </span>
+                          {(() => {
+                            const nextPrayer = getNextAlexandriaPrayer();
+                            if (!nextPrayer) return null;
+                            const h = Math.floor(nextPrayer.minutesLeft / 60);
+                            const m = nextPrayer.minutesLeft % 60;
+                            const countdownStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
+                            return (
+                              <span className="text-[13px] font-semibold text-[#063b30] font-mono tabular-nums">
+                                · Next: {nextPrayer.key} in {countdownStr}
+                              </span>
+                            );
+                          })()}
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-lg font-bold text-slate-900">Alexandria Prayer Times WhatsApp Automation</h3>
-                            {prayerStatus?.isPaused ? (
-                              <span className="bg-amber-100 text-amber-900 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-amber-300 flex items-center gap-1.5 shadow-2xs">
-                                <Pause className="w-2.5 h-2.5 text-amber-600 fill-current" />
-                                Automation Paused
-                              </span>
-                            ) : (
-                              <span className="bg-emerald-100 text-[#063b30] text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1.5 shadow-2xs">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                Automation Active
-                              </span>
-                            )}
-                            {prayerStatus?.enabled ? (
-                              <span className="bg-emerald-50 text-emerald-800 text-[10px] font-mono font-bold px-2 py-0.5 rounded border border-emerald-300">
-                                Feature Flag: ON
-                              </span>
-                            ) : (
-                              <span className="bg-slate-100 text-slate-600 text-[10px] font-mono px-2 py-0.5 rounded border border-slate-300">
-                                Feature Flag: OFF
-                              </span>
-                            )}
-                            {(() => {
-                              const nextPrayer = getNextAlexandriaPrayer();
-                              if (!nextPrayer) return null;
-                              const h = Math.floor(nextPrayer.minutesLeft / 60);
-                              const m = nextPrayer.minutesLeft % 60;
-                              const countdownStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
-                              return (
-                                <span className="bg-[#063b30] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 font-mono tabular-nums">
-                                  <Clock className="w-3 h-3 text-emerald-300" />
-                                  <span>Next: {nextPrayer.key} in {countdownStr}</span>
-                                </span>
-                              );
-                            })()}
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1">
-                            Pre-fetches Alexandria weekly prayer schedule each Friday at 06:00 AM (Africa/Cairo) and broadcasts azan alerts in 12-hour format.
-                          </p>
-                        </div>
+                        <p className="text-[13px] text-[#4B5563] mt-1">
+                          Pre-fetches weekly prayer schedule Fridays at 06:00 AM (Africa/Cairo) and sends azan alerts.
+                        </p>
                       </div>
 
                       {/* Top Action Controls */}
                       <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
-                        {/* PAUSE / RESUME BUTTON */}
                         <button
                           onClick={handleTogglePrayerPause}
                           disabled={isTogglingPrayerPause}
                           title={prayerStatus?.isPaused ? "Resume automated prayer notifications" : "Pause all automated prayer notifications"}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer ${
+                          className={`px-3.5 py-2 rounded-[6px] text-[13px] font-semibold border flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                             prayerStatus?.isPaused
-                              ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-700/20"
-                              : "bg-amber-600 hover:bg-amber-700 text-white shadow-amber-700/20"
+                              ? "bg-[#063b30] hover:bg-[#042d24] text-white border-[#063b30]"
+                              : "bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300"
                           }`}
                         >
                           {isTogglingPrayerPause ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
                           ) : prayerStatus?.isPaused ? (
-                            <Play className="w-4 h-4 fill-current" />
+                            <Play className="w-4 h-4" />
                           ) : (
-                            <Pause className="w-4 h-4 fill-current" />
+                            <Pause className="w-4 h-4" />
                           )}
-                          <span>{prayerStatus?.isPaused ? "Resume Automation" : "Pause Automation"}</span>
+                          <span>{prayerStatus?.isPaused ? "Resume automation" : "Pause automation"}</span>
                         </button>
 
-                        {/* FETCH TIMES NOW BUTTON */}
                         <button
                           onClick={handleTriggerPrayerFetch}
                           disabled={isTriggeringPrayerFetch}
                           title="Pre-fetch Alexandria Egypt prayer times for the upcoming week from Aladhan API"
-                          className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all border border-slate-300 flex items-center gap-2 cursor-pointer"
+                          className="px-3.5 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] rounded-[6px] text-[13px] font-semibold border border-[#E3E6EA] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                         >
-                          <RefreshCw className={`w-4 h-4 ${isTriggeringPrayerFetch ? "animate-spin text-emerald-600" : "text-slate-600"}`} />
-                          <span>{isTriggeringPrayerFetch ? "Fetching..." : "Fetch Upcoming Week"}</span>
+                          <RefreshCw className={`w-4 h-4 text-[#4B5563] ${isTriggeringPrayerFetch ? "animate-spin" : ""}`} />
+                          <span>{isTriggeringPrayerFetch ? "Fetching..." : "Fetch upcoming week"}</span>
                         </button>
 
-                        {/* SEND TEST MESSAGE BUTTON */}
                         <button
                           onClick={handleSendPrayerTest}
                           disabled={isSendingPrayerTest}
                           title="Send a sample [TEST] notification formatted in 12-hour Arabic to WhatsApp group"
-                          className="px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-[#063b30] rounded-xl text-xs font-bold transition-all border border-emerald-300 flex items-center gap-2 cursor-pointer"
+                          className="px-3.5 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] rounded-[6px] text-[13px] font-semibold border border-[#E3E6EA] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                         >
                           {isSendingPrayerTest ? (
-                            <Loader2 className="w-4 h-4 animate-spin text-[#063b30]" />
+                            <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
-                            <Send className="w-4 h-4 text-emerald-600" />
+                            <Send className="w-4 h-4 text-[#4B5563]" />
                           )}
-                          <span>{isSendingPrayerTest ? "Sending..." : "Send Test to WhatsApp"}</span>
+                          <span>{isSendingPrayerTest ? "Sending..." : "Send test"}</span>
                         </button>
 
-                        {/* REFRESH STATUS */}
                         <button
                           onClick={fetchPrayerStatus}
                           disabled={loadingPrayerStatus}
-                          className="p-2.5 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl transition-all border border-slate-200 cursor-pointer"
+                          className="p-2 bg-white hover:bg-[#F6F7F9] text-[#111827] rounded-[6px] border border-[#E3E6EA] cursor-pointer"
                           title="Refresh status"
                         >
-                          <RefreshCw className={`w-4 h-4 ${loadingPrayerStatus ? "animate-spin text-[#063b30]" : ""}`} />
+                          <RefreshCw className={`w-4 h-4 ${loadingPrayerStatus ? "animate-spin" : ""}`} />
                         </button>
                       </div>
                     </div>
@@ -6034,21 +5982,19 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
 
                   {/* PAUSED WARNING BANNER */}
                   {prayerStatus?.isPaused && (
-                    <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-4 flex items-start gap-3 shadow-xs">
-                      <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="bg-amber-50 border border-amber-300 rounded-[6px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex-1">
-                        <h4 className="text-sm font-bold text-amber-900">Prayer Time Automation is Paused</h4>
-                        <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
-                          All automated prayer-time fetching and per-minute azan WhatsApp notifications are currently suspended.
-                          Incoming check-ins and doctor calls are unaffected. Click <strong>Resume Automation</strong> when ready to restart notifications.
+                        <h4 className="text-[14px] font-semibold text-amber-950">Prayer time automation is paused</h4>
+                        <p className="text-[13px] text-amber-900 mt-0.5">
+                          Automated prayer fetching and azan notifications are paused. Check-ins and doctor calls are unaffected.
                         </p>
                       </div>
                       <button
                         onClick={handleTogglePrayerPause}
                         disabled={isTogglingPrayerPause}
-                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shrink-0 transition-colors cursor-pointer"
+                        className="px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white rounded-[6px] text-[13px] font-semibold shrink-0 cursor-pointer"
                       >
-                        Resume Now
+                        Resume now
                       </button>
                     </div>
                   )}
@@ -6056,10 +6002,10 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                   {/* FEEDBACK ALERT */}
                   {prayerActionFeedback && (
                     <div
-                      className={`p-4 rounded-xl border flex items-center justify-between text-xs font-semibold ${
+                      className={`p-3.5 rounded-[6px] border flex items-center justify-between text-[13px] font-normal ${
                         prayerActionFeedback.type === "success"
-                          ? "bg-emerald-50 text-emerald-900 border-emerald-300"
-                          : "bg-rose-50 text-rose-900 border-rose-300"
+                          ? "bg-emerald-50 text-emerald-900 border-emerald-200"
+                          : "bg-rose-50 text-rose-900 border-rose-200"
                       }`}
                     >
                       <div className="flex items-center gap-2">
@@ -6072,117 +6018,92 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                       </div>
                       <button
                         onClick={() => setPrayerActionFeedback(null)}
-                        className="text-slate-400 hover:text-slate-700 p-1"
+                        className="text-[#4B5563] hover:text-[#111827] p-1 cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
                   )}
 
-                  {/* DIAGNOSTIC / METRIC STAT CARDS */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {/* Card 1: Cairo Time */}
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-4 shadow-sm">
-                      <div className="flex items-center justify-between text-slate-500 mb-2">
-                        <span className="text-xs font-bold uppercase tracking-wider">Cairo Time (DST-Safe)</span>
-                        <Clock className="w-4 h-4 text-emerald-600" />
-                      </div>
-                      <div className="text-2xl font-bold font-mono text-slate-900">
+                  {/* PLAIN FIGURES ROW */}
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E3E6EA]">
+                    <div className="px-5 py-4">
+                      <div className="text-[20px] font-semibold font-mono text-[#111827] tabular-nums">
                         {prayerStatus?.cairo_time || "--:--:--"}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1">
-                        Africa/Cairo • {prayerStatus?.today?.date || "Today"}
+                      <div className="text-[13px] text-[#4B5563] mt-0.5">
+                        Cairo time · {prayerStatus?.today?.date || "Today"}
                       </div>
                     </div>
 
-                    {/* Card 2: Location & Calculation Method */}
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-4 shadow-sm">
-                      <div className="flex items-center justify-between text-slate-500 mb-2">
-                        <span className="text-xs font-bold uppercase tracking-wider">Target City</span>
-                        <Moon className="w-4 h-4 text-emerald-600" />
-                      </div>
-                      <div className="text-xl font-bold text-slate-900">
+                    <div className="px-5 py-4">
+                      <div className="text-[18px] font-semibold text-[#111827]">
                         Alexandria, Egypt
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1">
-                        Method 5 (Egyptian General Survey)
+                      <div className="text-[13px] text-[#4B5563] mt-0.5">
+                        Target city (Method 5)
                       </div>
                     </div>
 
-                    {/* Card 3: Pre-fetched Days Cached */}
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-4 shadow-sm">
-                      <div className="flex items-center justify-between text-slate-500 mb-2">
-                        <span className="text-xs font-bold uppercase tracking-wider">Advance Schedule</span>
-                        <CalendarDays className="w-4 h-4 text-emerald-600" />
+                    <div className="px-5 py-4">
+                      <div className="text-[20px] font-semibold font-mono text-[#111827] tabular-nums">
+                        {prayerStatus?.upcoming_days_cached ?? 0} days
                       </div>
-                      <div className="text-2xl font-bold font-mono text-slate-900">
-                        {prayerStatus?.upcoming_days_cached ?? 0} <span className="text-sm font-normal text-slate-500">Days Cached</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-1">
-                        Weekly fetch Fridays @ 06:00 AM
+                      <div className="text-[13px] text-[#4B5563] mt-0.5">
+                        Advance schedule cached
                       </div>
                     </div>
 
-                    {/* Card 4: WhatsApp Destination */}
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-4 shadow-sm">
-                      <div className="flex items-center justify-between text-slate-500 mb-2">
-                        <span className="text-xs font-bold uppercase tracking-wider">WhatsApp Groups</span>
-                        <Phone className="w-4 h-4 text-emerald-600" />
+                    <div className="px-5 py-4">
+                      <div className="text-[20px] font-semibold text-[#111827] tabular-nums">
+                        {(prayerStatus?.selected_groups ?? []).length} of {prayerStatus?.configured_groups_count || 3}
                       </div>
-                      <div className="text-xl font-bold text-slate-900">
-                        {(prayerStatus?.selected_groups ?? []).length} of {prayerStatus?.configured_groups_count || 3} Active
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-1 truncate" title="Customizable below">
-                        {(prayerStatus?.selected_groups ?? []).length === 0 ? "All groups excluded" : "Selected groups receiving azan"}
+                      <div className="text-[13px] text-[#4B5563] mt-0.5">
+                        WhatsApp groups active
                       </div>
                     </div>
                   </div>
 
                   {/* WHATSAPP TARGET GROUPS MULTI-SELECTION CARD */}
-                  <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E3E6EA]">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                            <MessageSquare className="w-4 h-4 text-[#063b30]" />
-                            <span>Target WhatsApp Groups Dispatch Selection</span>
+                          <h4 className="font-semibold text-[#111827] text-[15px]">
+                            Target WhatsApp groups
                           </h4>
-                          <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#063b30] border border-emerald-300 shadow-2xs">
-                            {(prayerStatus?.selected_groups || []).length} of {(prayerStatus?.available_groups || []).length || 3} Groups Active
+                          <span className="text-[13px] font-normal text-[#4B5563]">
+                            ({(prayerStatus?.selected_groups || []).length} of {(prayerStatus?.available_groups || []).length || 3} active)
                           </span>
                           {isUpdatingPrayerGroups && (
-                            <span className="text-[10px] text-emerald-700 flex items-center gap-1 font-semibold animate-pulse">
-                              <Loader2 className="w-3 h-3 animate-spin" /> Saving...
+                            <span className="text-[13px] text-[#063b30] flex items-center gap-1 font-normal">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Select which of the hospital groups receive the azan notifications. Unmarking a group excludes it from automated and test broadcasts.
-                        </p>
                       </div>
 
-                      {/* Quick Select All / Deselect All */}
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleSelectAllPrayerGroups(true)}
                           disabled={isUpdatingPrayerGroups}
-                          className="px-3 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg transition-colors cursor-pointer"
+                          className="px-3 py-1.5 text-[13px] font-semibold text-[#111827] bg-white hover:bg-[#F6F7F9] border border-[#E3E6EA] rounded-[6px] cursor-pointer"
                         >
-                          Select All
+                          Select all
                         </button>
                         <button
                           type="button"
                           onClick={() => handleSelectAllPrayerGroups(false)}
                           disabled={isUpdatingPrayerGroups}
-                          className="px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-colors cursor-pointer"
+                          className="px-3 py-1.5 text-[13px] font-semibold text-[#111827] bg-white hover:bg-[#F6F7F9] border border-[#E3E6EA] rounded-[6px] cursor-pointer"
                         >
-                          Deselect All
+                          Deselect all
                         </button>
                       </div>
                     </div>
 
-                    {/* Groups Grid with Multiple Selection */}
+                    {/* Groups List */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       {(prayerStatus?.available_groups && prayerStatus.available_groups.length > 0
                         ? prayerStatus.available_groups
@@ -6198,42 +6119,36 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                           <div
                             key={group.id}
                             onClick={() => handleTogglePrayerGroup(group.id)}
-                            className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                            className={`p-3.5 rounded-[6px] border cursor-pointer flex flex-col justify-between gap-2.5 ${
                               isSelected
-                                ? "bg-[#f0f9f5] border-[#063b30]/50 shadow-xs"
-                                : "bg-slate-50/80 border-slate-200 opacity-60 hover:opacity-100 hover:bg-slate-100"
+                                ? "bg-white border-[#063b30]"
+                                : "bg-[#F6F7F9] border-[#E3E6EA] opacity-75 hover:opacity-100"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2.5 pointer-events-none select-none">
+                              <div className="flex items-center gap-2 pointer-events-none select-none min-w-0">
                                 <input
                                   type="checkbox"
                                   checked={isSelected}
                                   readOnly
-                                  className="w-4 h-4 rounded text-[#063b30] focus:ring-[#063b30] border-slate-300 accent-[#063b30] pointer-events-none"
+                                  className="w-4 h-4 rounded text-[#063b30] border-[#9CA3AF] accent-[#063b30] pointer-events-none shrink-0"
                                 />
-                                <span className="font-bold text-slate-900 text-xs">
+                                <span className="font-semibold text-[#111827] text-[13px] truncate">
                                   {group.name || `WhatsApp Group #${idx + 1}`}
                                 </span>
                               </div>
 
-                              {isSelected ? (
-                                <span className="text-[10px] font-bold text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300 shrink-0 inline-flex items-center gap-1">
-                                  <CheckCircle className="w-3 h-3 text-emerald-700" /> INCLUDED
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-bold text-slate-600 bg-slate-200 px-2 py-0.5 rounded-full border border-slate-300 shrink-0 inline-flex items-center gap-1">
-                                  <Ban className="w-3 h-3 text-slate-500" /> EXCLUDED
-                                </span>
-                              )}
+                              <span className="text-[13px] font-normal text-[#4B5563] shrink-0">
+                                {isSelected ? "Included" : "Excluded"}
+                              </span>
                             </div>
 
-                            <div className="text-[11px] font-mono text-slate-700 truncate bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                            <div className="text-[13px] font-mono text-[#4B5563] truncate bg-[#F6F7F9] px-2.5 py-1 rounded-[4px] border border-[#E3E6EA]">
                               {group.id}
                             </div>
 
-                            <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
-                              <span className="text-[10px] text-slate-400 font-mono">
+                            <div className="flex items-center justify-between pt-1 border-t border-[#E3E6EA]">
+                              <span className="text-[13px] text-[#4B5563] font-mono truncate">
                                 {group.sourceEnv}
                               </span>
                               <button
@@ -6243,15 +6158,15 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                                   handleTestSpecificPrayerGroup(group.id);
                                 }}
                                 disabled={testingGroupId === group.id}
-                                className="text-[10px] font-bold text-emerald-800 hover:text-emerald-950 flex items-center gap-1 hover:underline cursor-pointer"
+                                className="text-[13px] font-semibold text-[#063b30] flex items-center gap-1 hover:underline cursor-pointer shrink-0"
                                 title={`Send test notification specifically to ${group.id}`}
                               >
                                 {testingGroupId === group.id ? (
-                                  <Loader2 className="w-3 h-3 animate-spin text-[#063b30]" />
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                 ) : (
-                                  <Send className="w-3 h-3 text-emerald-600" />
+                                  <Send className="w-3.5 h-3.5" />
                                 )}
-                                <span>Test Group</span>
+                                <span>Test group</span>
                               </button>
                             </div>
                           </div>
@@ -6260,54 +6175,45 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                     </div>
 
                     {(prayerStatus?.selected_groups ?? []).length === 0 && (
-                      <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-900 flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span>
-                          <strong>All groups are currently excluded:</strong> No WhatsApp messages will be sent at prayer times until you mark at least one group above.
-                        </span>
+                      <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-[6px] text-[13px] text-amber-950">
+                        All groups are excluded. Mark at least one group above to send prayer alerts.
                       </div>
                     )}
                   </div>
 
                   {/* TODAY'S PRAYER SCHEDULE & NOTIFICATION STATUS */}
-                  <div className="bg-white rounded-xl border border-[#cbdad5] overflow-hidden shadow-sm">
-                    <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#f8faf9]">
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] overflow-hidden">
+                    <div className="p-4 sm:p-5 border-b border-[#E3E6EA] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <h4 className="font-bold text-slate-900 text-base">
-                          Today's Alexandria Prayer Schedule
+                        <h4 className="font-semibold text-[#111827] text-[15px]">
+                          Today&apos;s Alexandria prayer schedule
                         </h4>
-                        <p className="text-xs text-slate-500">
-                          Times in 12-hour format with Arabic period markers (ص / م) and delivery status
-                        </p>
                       </div>
-                      <span className="text-xs font-mono font-bold px-3 py-1 bg-white rounded-lg border border-slate-200 text-slate-700 shadow-2xs inline-flex items-center gap-1.5">
-                        <CalendarDays className="w-3.5 h-3.5 text-[#063b30]" />
-                        <span>{prayerStatus?.today?.date || "Today"}</span>
+                      <span className="text-[13px] font-mono font-normal text-[#4B5563]">
+                        {prayerStatus?.today?.date || "Today"}
                       </span>
                     </div>
 
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50/75 border-b border-slate-200 text-slate-600 uppercase font-semibold">
+                      <table className="w-full text-left text-[13px]">
+                        <thead className="bg-[#F6F7F9] border-b border-[#E3E6EA] text-[#111827] font-semibold">
                           <tr>
-                            <th className="py-3 px-4">Prayer (الصلاة)</th>
+                            <th className="py-3 px-4">Prayer</th>
                             <th className="py-3 px-4">Identifier</th>
-                            <th className="py-3 px-4">Scheduled Time (12-Hour)</th>
-                            <th className="py-3 px-4">24-Hour</th>
-                            <th className="py-3 px-4">WhatsApp Status</th>
+                            <th className="py-3 px-4">12-hour time</th>
+                            <th className="py-3 px-4">24-hour</th>
+                            <th className="py-3 px-4">Status</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-[#E3E6EA]">
                           {["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"].map((prayerKey) => {
                             const info = PRAYER_DISPLAY_MAP[prayerKey] || { ar: prayerKey, en: prayerKey, Icon: Moon };
-                            const PrayerIcon = info.Icon;
                             const timeRecord = prayerStatus?.today?.times?.find((t) => t.prayer === prayerKey);
                             const notifRecord = prayerStatus?.today?.notifications?.find((n) => n.prayer === prayerKey);
 
                             const time24 = timeRecord?.prayer_time ? String(timeRecord.prayer_time).substring(0, 5) : "--:--";
                             const time12 = timeRecord?.prayer_time ? formatPrayer12Hour(timeRecord.prayer_time) : "--:--";
 
-                            // Determine if this prayer was already earlier today (past scheduled minute + 2m tolerance)
                             const isPastPrayer = (() => {
                               if (!timeRecord?.prayer_time || !prayerStatus?.cairo_time) return false;
                               const [cH, cM] = prayerStatus.cairo_time.split(":").map((v) => parseInt(v, 10));
@@ -6317,49 +6223,42 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                             })();
 
                             return (
-                              <tr key={prayerKey} className="hover:bg-slate-50/80 transition-colors">
-                                <td className="py-3.5 px-4 font-bold text-slate-900 text-sm flex items-center gap-2">
-                                  <PrayerIcon className="w-4 h-4 text-[#084c3e]" />
-                                  <span>{info.ar}</span>
+                              <tr key={prayerKey} className="hover:bg-[#F6F7F9]/60">
+                                <td className="py-3 px-4 font-semibold text-[#111827] text-[14px]">
+                                  {info.ar}
                                 </td>
-                                <td className="py-3.5 px-4 font-mono text-slate-600 font-semibold">
+                                <td className="py-3 px-4 font-mono text-[#4B5563]">
                                   {info.en}
                                 </td>
-                                <td className="py-3.5 px-4 font-bold text-emerald-800 text-sm font-mono">
+                                <td className="py-3 px-4 font-semibold text-[#111827] text-[14px] font-mono">
                                   {time12}
                                 </td>
-                                <td className="py-3.5 px-4 font-mono text-slate-500">
+                                <td className="py-3 px-4 font-mono text-[#4B5563]">
                                   {time24}
                                 </td>
-                                <td className="py-3.5 px-4">
+                                <td className="py-3 px-4">
                                   {prayerStatus?.isPaused ? (
-                                    <span className="bg-amber-100 text-amber-900 font-bold px-2.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1 border border-amber-300">
-                                      <Pause className="w-3 h-3 text-amber-600" />
+                                    <span className="bg-amber-50 text-amber-900 font-normal px-2 py-0.5 rounded-[4px] text-[13px] border border-amber-200">
                                       Paused
                                     </span>
                                   ) : notifRecord?.status === "sent" ? (
-                                    <span className="bg-emerald-100 text-[#063b30] font-bold px-2.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1 border border-emerald-300">
-                                      <CheckCircle className="w-3 h-3 text-emerald-600" />
+                                    <span className="bg-[#F6F7F9] text-[#111827] font-normal px-2 py-0.5 rounded-[4px] text-[13px] border border-[#E3E6EA]">
                                       Sent {notifRecord.sent_at ? `(${new Date(notifRecord.sent_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo" })})` : ""}
                                     </span>
                                   ) : notifRecord?.status === "sending" ? (
-                                    <span className="bg-blue-100 text-blue-900 font-bold px-2.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1 border border-blue-300">
-                                      <Loader2 className="w-3 h-3 animate-spin text-blue-600" />
+                                    <span className="bg-[#F6F7F9] text-[#111827] font-normal px-2 py-0.5 rounded-[4px] text-[13px] border border-[#E3E6EA]">
                                       Sending...
                                     </span>
                                   ) : notifRecord?.status === "skipped" ? (
-                                    <span className="bg-amber-50 text-amber-800 font-semibold px-2.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1 border border-amber-200">
-                                      <AlertTriangle className="w-3 h-3 text-amber-500" />
+                                    <span className="bg-amber-50 text-amber-900 font-normal px-2 py-0.5 rounded-[4px] text-[13px] border border-amber-200">
                                       Excluded
                                     </span>
                                   ) : isPastPrayer ? (
-                                    <span className="bg-slate-100 text-slate-500 font-medium px-2.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1 border border-slate-200">
-                                      <Check className="w-3 h-3 text-slate-400" />
+                                    <span className="bg-[#F6F7F9] text-[#4B5563] font-normal px-2 py-0.5 rounded-[4px] text-[13px] border border-[#E3E6EA]">
                                       Past
                                     </span>
                                   ) : (
-                                    <span className="bg-emerald-50 text-emerald-800 font-bold px-2.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1 border border-emerald-200">
-                                      <Clock className="w-3 h-3 text-emerald-600" />
+                                    <span className="bg-[#F6F7F9] text-[#111827] font-normal px-2 py-0.5 rounded-[4px] text-[13px] border border-[#E3E6EA]">
                                       Scheduled
                                     </span>
                                   )}
@@ -6373,42 +6272,35 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                   </div>
 
                   {/* BOTTOM ROW: MESSAGE PREVIEW & DATABASE INFO */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {/* Live WhatsApp Message Template Preview */}
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                          <MessageSquare className="w-4 h-4 text-[#063b30]" />
-                          <span>WhatsApp Notification Preview (12h Format)</span>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-4 sm:p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-semibold text-[#111827] text-[15px]">
+                          WhatsApp notification preview (12h)
                         </h4>
-                        <span className="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                          Exact Arabic Text
+                        <span className="text-[13px] font-normal text-[#4B5563]">
+                          Arabic text
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
-                        Sent to the hospital WhatsApp group at the scheduled minute with 0 to +2 minute tolerance:
-                      </p>
-                      <div className="bg-[#e7f7ee] border border-emerald-300 rounded-xl p-4 font-sans text-slate-900 text-sm leading-relaxed shadow-inner">
-                        <div className="text-right" dir="rtl">
-                          <p className="font-bold text-slate-900 text-base">🕌 حان الآن موعد أذان الظهر بتوقيت الإسكندرية</p>
-                          <p className="font-bold text-emerald-900 text-base mt-1 font-mono">🕐 12:44 م</p>
+                      <div className="bg-[#F6F7F9] border border-[#E3E6EA] rounded-[6px] p-3.5 text-[#111827] text-[14px]">
+                        <div className="text-right" dir="rtl" lang="ar">
+                          <p className="font-semibold text-[#111827] text-[15px]">حان الآن موعد أذان الظهر بتوقيت الإسكندرية</p>
+                          <p className="font-normal text-[#4B5563] text-[14px] mt-1 font-mono">12:44 م</p>
                         </div>
                       </div>
-                      <div className="text-[11px] text-slate-500 space-y-1">
-                        <p>• <strong>Fajr:</strong> <code>🕌 حان الآن موعد أذان الفجر بتوقيت الإسكندرية</code></p>
-                        <p>• <strong>Dhuhr:</strong> <code>🕌 حان الآن موعد أذان الظهر بتوقيت الإسكندرية</code></p>
-                        <p>• <strong>Asr:</strong> <code>🕌 حان الآن موعد أذان العصر بتوقيت الإسكندرية</code></p>
-                        <p>• <strong>Maghrib:</strong> <code>🕌 حان الآن موعد أذان المغرب بتوقيت الإسكندرية</code></p>
-                        <p>• <strong>Isha:</strong> <code>🕌 حان الآن موعد أذان العشاء بتوقيت الإسكندرية</code></p>
+                      <div className="text-[13px] text-[#4B5563] space-y-1">
+                        <p>Fajr: <span className="arabic-font" dir="rtl" lang="ar">حان الآن موعد أذان الفجر بتوقيت الإسكندرية</span></p>
+                        <p>Dhuhr: <span className="arabic-font" dir="rtl" lang="ar">حان الآن موعد أذان الظهر بتوقيت الإسكندرية</span></p>
+                        <p>Asr: <span className="arabic-font" dir="rtl" lang="ar">حان الآن موعد أذان العصر بتوقيت الإسكندرية</span></p>
+                        <p>Maghrib: <span className="arabic-font" dir="rtl" lang="ar">حان الآن موعد أذان المغرب بتوقيت الإسكندرية</span></p>
+                        <p>Isha: <span className="arabic-font" dir="rtl" lang="ar">حان الآن موعد أذان العشاء بتوقيت الإسكندرية</span></p>
                       </div>
                     </div>
 
-                    {/* Supabase Schema & Verification */}
-                    <div className="bg-white rounded-xl border border-[#cbdad5] p-5 shadow-sm space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                          <Database className="w-4 h-4 text-emerald-600" />
-                          <span>Supabase Tables Setup</span>
+                    <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-4 sm:p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-semibold text-[#111827] text-[15px]">
+                          Supabase tables setup
                         </h4>
                         <button
                           onClick={() => {
@@ -6416,31 +6308,28 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                             setCopiedPrayerSql(true);
                             setTimeout(() => setCopiedPrayerSql(false), 2500);
                           }}
-                          className="px-3 py-1 bg-[#063b30] hover:bg-[#084e40] text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+                          className="px-3 py-1.5 bg-[#063b30] hover:bg-[#042d24] text-white rounded-[6px] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
                         >
                           {copiedPrayerSql ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-emerald-300" />
-                              <span>Copied SQL!</span>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Copied SQL</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-3.5 h-3.5" />
-                              <span>Copy Migration SQL</span>
+                              <span>Copy SQL</span>
                             </>
                           )}
                         </button>
                       </div>
-                      <p className="text-xs text-slate-500">
-                        The feature uses two dedicated tables in Supabase with atomic row-locking & RLS:
+                      <p className="text-[13px] text-[#4B5563]">
+                        Uses two tables in Supabase with atomic row-locking:
                       </p>
-                      <ul className="text-xs text-slate-600 space-y-1.5 font-mono bg-slate-50 p-3 rounded-lg border border-slate-200">
-                        <li>• <strong>prayer_times:</strong> Stores weekly pre-fetched Alexandria times</li>
-                        <li>• <strong>prayer_notifications:</strong> Tracks atomic dispatch & deduplication</li>
+                      <ul className="text-[13px] text-[#111827] space-y-1.5 font-mono bg-[#F6F7F9] p-3 rounded-[6px] border border-[#E3E6EA]">
+                        <li>prayer_times: weekly pre-fetched Alexandria times</li>
+                        <li>prayer_notifications: atomic dispatch &amp; deduplication</li>
                       </ul>
-                      <p className="text-[11px] text-slate-500">
-                        To apply the tables in Supabase, click <strong>Copy Migration SQL</strong> and run it in the Supabase SQL Editor.
-                      </p>
                     </div>
                   </div>
                 </div>
@@ -6448,64 +6337,48 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                 /* ======================================================= */
                 /*               ACTIVE ROSTER & OPERATIONS TAB            */
                 /* ======================================================= */
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {/* Historical & Date-Specific Roster Selector Bar */}
-                  <div className={`rounded-xl border p-5 shadow-sm transition-all ${
+                  <div className={`rounded-[8px] border p-4 sm:p-5 ${
                     rosterDateFilter
-                      ? "bg-amber-50/90 border-amber-300"
-                      : "bg-white border-[#cbdad5]"
+                      ? "bg-amber-50/70 border-amber-300"
+                      : "bg-white border-[#E3E6EA]"
                   }`}>
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                      <div className="flex items-start sm:items-center gap-3.5">
-                        <div className={`p-3 rounded-xl shrink-0 ${
-                          rosterDateFilter
-                            ? "bg-amber-500 text-white shadow-xs"
-                            : "bg-[#063b30] text-white shadow-xs"
-                        }`}>
-                          <CalendarDays className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border bg-white text-[#063b30] border-[#cbdad5]">
-                              {rosterDateFilter
-                                ? activeTodaySheetDate && rosterDateFilter > activeTodaySheetDate
-                                  ? "UPCOMING WEEKLY SCHEDULE"
-                                  : "HISTORICAL / DATE SHEET EDITOR"
-                                : "LIVE TODAY ROSTER"}
-                            </span>
-                            {rosterDateFilter && (
-                              <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                                activeTodaySheetDate && rosterDateFilter > activeTodaySheetDate
-                                  ? "bg-emerald-100 text-emerald-950 border-emerald-300"
-                                  : "bg-amber-200/80 text-amber-950 border-amber-400"
-                              }`}>
-                                Viewing Date: {rosterDateFilter}
-                              </span>
-                            )}
-                            {!rosterDateFilter && activeTodaySheetDate && (
-                              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                Active Sheet Date: {activeTodaySheetDate}
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="text-base font-extrabold text-slate-900 mt-1">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[13px] font-semibold text-[#111827]">
                             {rosterDateFilter
-                              ? (() => {
-                                  const matched = rosterDatesList.find((d) => d.date === rosterDateFilter);
-                                  return matched
-                                    ? `Editing Sheet for ${matched.englishWeekday} (${matched.arabicWeekday}) — ${matched.formattedDate}`
-                                    : `Editing Sheet for Date ${rosterDateFilter}`;
-                                })()
-                              : "Live Active Physician Roster & Previous Date Sheet Editor"}
-                          </h3>
-                          <p className="text-xs text-slate-600 font-medium mt-0.5">
-                            Select any previous date below to view, add, edit, or remove doctors — all changes automatically sync to the 30-Day Monthly Excel Sheet, Daily Sheet, WhatsApp Dispatch, and Ward Calls.
-                          </p>
+                              ? activeTodaySheetDate && rosterDateFilter > activeTodaySheetDate
+                                ? "Upcoming weekly schedule"
+                                : "Date sheet editor"
+                              : "Live today roster"}
+                          </span>
+                          {rosterDateFilter && (
+                            <span className="text-[13px] font-normal px-2 py-0.5 rounded-[4px] border border-amber-300 bg-white text-[#111827]">
+                              {rosterDateFilter}
+                            </span>
+                          )}
+                          {!rosterDateFilter && activeTodaySheetDate && (
+                            <span className="text-[13px] font-normal text-[#4B5563]">
+                              · {activeTodaySheetDate}
+                            </span>
+                          )}
                         </div>
+                        <h3 className="text-[16px] font-semibold text-[#111827] mt-1">
+                          {rosterDateFilter
+                            ? (() => {
+                                const matched = rosterDatesList.find((d) => d.date === rosterDateFilter);
+                                return matched
+                                  ? `${matched.englishWeekday} (${matched.arabicWeekday}) — ${matched.formattedDate}`
+                                  : `Sheet for ${rosterDateFilter}`;
+                              })()
+                            : "Active physician roster"}
+                        </h3>
                       </div>
 
                       {/* Date Navigation & Add Doctor Controls */}
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
                         {/* Quick Past Sheet Dates Dropdown */}
                         <select
                           id="roster-quick-date-select"
@@ -6520,69 +6393,71 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                               fetchCheckins();
                             }
                           }}
-                          className="bg-white border border-[#cbdad5] text-[#063b30] font-bold text-xs px-3 py-2 rounded-lg outline-none focus:border-[#063b30] transition-all cursor-pointer shadow-2xs"
+                          className="w-full sm:w-auto max-w-full min-w-0 bg-white border border-[#E3E6EA] text-[#111827] font-normal text-[13px] px-3 py-2 rounded-[6px] outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 cursor-pointer"
                         >
                           <option value="">
-                            🟢 Live Today ({activeTodaySheetDate || "Current"}) — {checkins.length} Doctors
+                            Live today ({activeTodaySheetDate || "Current"}) — {checkins.length} doctors
                           </option>
                           {rosterDatesList.map((item) => (
                             <option key={`roster-date-opt-${item.date}`} value={item.date}>
-                              📅 {item.date} ({item.englishWeekday} / {item.arabicWeekday}) — {item.doctorsCount} {item.doctorsCount === 1 ? "Doctor" : "Doctors"}
+                              {item.date} ({item.englishWeekday}) — {item.doctorsCount} {item.doctorsCount === 1 ? "doctor" : "doctors"}
                               {item.isToday ? " [Today]" : item.isUpcoming ? " [Upcoming]" : ""}
                             </option>
                           ))}
                         </select>
 
-                        {/* Previous Day Button */}
-                        <button
-                          id="roster-prev-day-btn"
-                          type="button"
-                          onClick={() => {
-                            const nextDate = shiftIsoDateByDays(rosterDateFilter || activeTodaySheetDate, -1);
-                            setRosterDateFilter(nextDate);
-                            fetchCheckinsForDate(nextDate);
-                          }}
-                          className="p-2 bg-white hover:bg-slate-100 text-slate-700 border border-[#cbdad5] rounded-lg transition-colors cursor-pointer shadow-2xs"
-                          title="Previous Day"
-                          aria-label="Previous Day"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          {/* Previous Day Button */}
+                          <button
+                            id="roster-prev-day-btn"
+                            type="button"
+                            onClick={() => {
+                              const nextDate = shiftIsoDateByDays(rosterDateFilter || activeTodaySheetDate, -1);
+                              setRosterDateFilter(nextDate);
+                              fetchCheckinsForDate(nextDate);
+                            }}
+                            className="p-2 bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] rounded-[6px] cursor-pointer"
+                            title="Previous Day"
+                            aria-label="Previous Day"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
 
-                        {/* Exact Calendar Date Input */}
-                        <input
-                          id="roster-date-picker"
-                          type="date"
-                          aria-label="Pick exact roster date"
-                          value={rosterDateFilter || activeTodaySheetDate}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (!val) {
-                              setRosterDateFilter("");
-                              fetchCheckins();
-                            } else {
-                              setRosterDateFilter(val);
-                              fetchCheckinsForDate(val);
-                            }
-                          }}
-                          className="bg-white border border-[#cbdad5] text-slate-800 font-bold text-xs px-3 py-1.5 rounded-lg outline-none focus:border-[#063b30] transition-all cursor-pointer shadow-2xs"
-                        />
+                          {/* Exact Calendar Date Input */}
+                          <input
+                            id="roster-date-picker"
+                            type="date"
+                            aria-label="Pick exact roster date"
+                            value={rosterDateFilter || activeTodaySheetDate}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (!val) {
+                                setRosterDateFilter("");
+                                fetchCheckins();
+                              } else {
+                                setRosterDateFilter(val);
+                                fetchCheckinsForDate(val);
+                              }
+                            }}
+                            className="bg-white border border-[#E3E6EA] text-[#111827] font-normal text-[13px] px-2.5 py-1.5 rounded-[6px] outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 cursor-pointer"
+                          />
 
-                        {/* Next Day Button */}
-                        <button
-                          id="roster-next-day-btn"
-                          type="button"
-                          onClick={() => {
-                            const nextDate = shiftIsoDateByDays(rosterDateFilter || activeTodaySheetDate, 1);
-                            setRosterDateFilter(nextDate);
-                            fetchCheckinsForDate(nextDate);
-                          }}
-                          className="p-2 bg-white hover:bg-slate-100 text-slate-700 border border-[#cbdad5] rounded-lg transition-colors cursor-pointer shadow-2xs"
-                          title="Next Day"
-                          aria-label="Next Day"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
+                          {/* Next Day Button */}
+                          <button
+                            id="roster-next-day-btn"
+                            type="button"
+                            onClick={() => {
+                              const nextDate = shiftIsoDateByDays(rosterDateFilter || activeTodaySheetDate, 1);
+                              setRosterDateFilter(nextDate);
+                              fetchCheckinsForDate(nextDate);
+                            }}
+                            className="p-2 bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] rounded-[6px] cursor-pointer"
+                            title="Next Day"
+                            aria-label="Next Day"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
 
                         {/* Return to Live Today Button */}
                         {rosterDateFilter && (
@@ -6593,11 +6468,11 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                               setRosterDateFilter("");
                               fetchCheckins();
                             }}
-                            className="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                            className="px-3 py-2 bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] font-semibold text-[13px] rounded-[6px] cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                             title="Switch back to Live Today Roster"
                           >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            <span>Live Today</span>
+                            <RefreshCw className="w-3.5 h-3.5 text-[#4B5563]" />
+                            <span>Live today</span>
                           </button>
                         )}
 
@@ -6606,249 +6481,212 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                           id="add-doctor-to-date-btn"
                           type="button"
                           onClick={handleOpenAddCheckinModal}
-                          className="px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                          className="px-3.5 py-2 bg-[#063b30] hover:bg-[#042d24] text-white font-semibold text-[13px] rounded-[6px] cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                           title="Add a doctor check-in to this date and sync across all sheets"
                         >
-                          <Plus className="w-4 h-4 text-emerald-300" />
-                          <span>{rosterDateFilter ? `Add Doctor to ${rosterDateFilter}` : "Add Doctor Check-In"}</span>
+                          <Plus className="w-4 h-4" />
+                          <span>{rosterDateFilter ? `Add doctor to ${rosterDateFilter}` : "Add doctor check-in"}</span>
                         </button>
                       </div>
                     </div>
                   </div>
 
-                  {/* Stats Overview in Geometric Style */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                
-                <div className="bg-white rounded-xl border border-[#cbdad5] p-5 flex items-center gap-4 shadow-sm">
-                  <div className="bg-[#e6f2ee] text-[#063b30] p-3.5 rounded-lg">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
-                      {rosterDateFilter ? `On-Duty (${rosterDateFilter})` : "Total On-Duty"}
-                    </span>
-                    <h3 className="text-2xl font-black text-[#063b30] mt-0.5">{activeRosterCheckins.length} Physicians</h3>
-                  </div>
-                </div>
+                  {/* Plain Figures Row */}
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E3E6EA]">
+                    <div className="px-5 py-4">
+                      <div className="text-[22px] font-semibold text-[#111827] tabular-nums">
+                        {activeRosterCheckins.length}
+                      </div>
+                      <div className="text-[13px] font-normal text-[#4B5563] mt-0.5">
+                        {rosterDateFilter ? `Physicians on duty (${rosterDateFilter})` : "Physicians on duty"}
+                      </div>
+                    </div>
 
-                <div className="bg-white rounded-xl border border-[#cbdad5] p-5 flex items-center gap-4 shadow-sm">
-                  <div className="bg-[#e6f2ee] text-[#063b30] p-3.5 rounded-lg">
-                    <Clock className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Shifts Scheduled</span>
-                    <h3 className="text-2xl font-black text-[#063b30] mt-0.5">
-                      {activeRosterCheckins.reduce((acc, curr) => acc + curr.shifts.length, 0)} Slots
-                    </h3>
-                  </div>
-                </div>
+                    <div className="px-5 py-4">
+                      <div className="text-[22px] font-semibold text-[#111827] tabular-nums">
+                        {activeRosterCheckins.reduce((acc, curr) => acc + curr.shifts.length, 0)}
+                      </div>
+                      <div className="text-[13px] font-normal text-[#4B5563] mt-0.5">
+                        Shifts scheduled
+                      </div>
+                    </div>
 
-                <div className="bg-white rounded-xl border border-[#cbdad5] p-5 flex items-center gap-4 shadow-sm">
-                  <div className="bg-[#e6f2ee] text-[#063b30] p-3.5 rounded-lg">
-                    <Layers className="w-6 h-6" />
+                    <div className="px-5 py-4">
+                      <div className="text-[22px] font-semibold text-[#111827] tabular-nums">
+                        {uniqueDepts.length}
+                      </div>
+                      <div className="text-[13px] font-normal text-[#4B5563] mt-0.5">
+                        Departments active
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Departments Active</span>
-                    <h3 className="text-2xl font-black text-[#063b30] mt-0.5">
-                      {uniqueDepts.length} {uniqueDepts.length === 1 ? "Speciality" : "Specialities"}
-                    </h3>
-                  </div>
-                </div>
 
-              </div>
+                  {/* Specialty Attendance Compact List */}
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-[#E3E6EA] flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-semibold text-[#111827] text-[15px]">
+                          Specialty attendance {rosterDateFilter ? `(${rosterDateFilter})` : ""}
+                        </h3>
+                        {adminDeptFilter !== "All" && (
+                          <button
+                            type="button"
+                            onClick={() => setAdminDeptFilter("All")}
+                            className="text-[13px] font-normal text-[#111827] bg-[#F6F7F9] hover:bg-slate-200/70 px-2.5 py-0.5 rounded-[6px] border border-[#E3E6EA] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>Filtered: {adminDeptFilter}</span>
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <span className="text-[13px] font-normal text-[#4B5563]">
+                        {uniqueDepts.length} active · Click row to filter
+                      </span>
+                    </div>
 
-              {/* Specialty Attendance Dashboard */}
-              <div className="bg-white rounded-xl border border-[#cbdad5] p-6 shadow-sm space-y-4">
-                <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-extrabold text-slate-950 text-base flex items-center gap-2">
-                      <Stethoscope className="w-4.5 h-4.5 text-[#063b30]" />
-                      <span>Specialty Attendance Dashboard {rosterDateFilter ? `(${rosterDateFilter})` : ""}</span>
-                    </h3>
-                    {adminDeptFilter !== "All" && (
-                      <button
-                        type="button"
-                        onClick={() => setAdminDeptFilter("All")}
-                        className="text-[10px] font-bold text-[#063b30] bg-[#e6f2ee] hover:bg-[#d5e8e1] px-2.5 py-1 rounded-full border border-[#b5d6c9] inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>Filtered: {adminDeptFilter}</span>
-                        <X className="w-3 h-3" />
-                      </button>
+                    {activeRosterCheckins.length === 0 ? (
+                      <p className="text-[14px] text-[#4B5563] text-center py-6 px-4">
+                        {rosterDateFilter
+                          ? `No doctors recorded on ${rosterDateFilter}.`
+                          : "No active doctors checked in today."}
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[#E3E6EA]">
+                        {uniqueDepts.map((dept, idx) => {
+                          const deptCheckins = activeRosterCheckins.filter((c) => c.department === dept);
+                          const count = deptCheckins.length;
+                          const isActiveDept = adminDeptFilter === dept;
+
+                          const shiftCounts: { [key: string]: number } = {};
+                          deptCheckins.forEach((c) => {
+                            c.shifts.forEach((sh) => {
+                              shiftCounts[sh] = (shiftCounts[sh] || 0) + 1;
+                            });
+                          });
+
+                          return (
+                            <button
+                              type="button"
+                              key={`stat-dept-${dept}-${idx}`}
+                              onClick={() => setAdminDeptFilter(isActiveDept ? "All" : dept)}
+                              aria-pressed={isActiveDept}
+                              className={`w-full text-left px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                isActiveDept ? "bg-[#F6F7F9]" : "bg-white hover:bg-[#F6F7F9]/70"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className={`text-[14px] font-semibold truncate ${isActiveDept ? "text-[#063b30]" : "text-[#111827]"}`}>
+                                  {dept}
+                                </span>
+                                {isActiveDept && (
+                                  <span className="text-[13px] font-semibold text-[#063b30] shrink-0">
+                                    · Active filter
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                                <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#4B5563]">
+                                  {Object.entries(shiftCounts).map(([shiftName, shiftCount], sIdx) => {
+                                    const labelAr = SHIFT_MAP_AR[shiftName] || shiftName;
+                                    return (
+                                      <span key={`stat-shift-${shiftName}-${sIdx}`} className="tabular-nums">
+                                        {labelAr}: {shiftCount}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                                <span className="text-[14px] font-semibold text-[#111827] tabular-nums min-w-[2.5rem] text-right">
+                                  {count}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
-                  <span className="text-[10px] bg-[#e6f2ee] text-[#063b30] font-bold px-2.5 py-1 rounded-full border border-[#cbdad5]">
-                    {uniqueDepts.length} ACTIVE {uniqueDepts.length === 1 ? "SPECIALTY" : "SPECIALTIES"} • CLICK TO FILTER
-                  </span>
-                </div>
 
-                {activeRosterCheckins.length === 0 ? (
-                  <p className="text-sm text-slate-400 text-center py-6">
-                    {rosterDateFilter
-                      ? `No doctors recorded on ${rosterDateFilter}. Click "+ Add Doctor to ${rosterDateFilter}" above to add physicians to this date's sheet.`
-                      : "No active doctors checked in. Once physicians check in, the specialty distribution will appear here."}
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {uniqueDepts.map((dept, idx) => {
-                      const deptCheckins = activeRosterCheckins.filter((c) => c.department === dept);
-                      const count = deptCheckins.length;
-                      const percentage = Math.round((count / activeRosterCheckins.length) * 100);
-                      const isActiveDept = adminDeptFilter === dept;
+                  {/* Controls and Export Action Row */}
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
                       
-                      // Find shift counts for this specialty
-                      const shiftCounts: { [key: string]: number } = {};
-                      deptCheckins.forEach((c) => {
-                        c.shifts.forEach((sh) => {
-                          shiftCounts[sh] = (shiftCounts[sh] || 0) + 1;
-                        });
-                      });
+                      <div className="flex flex-col sm:flex-row gap-2.5 flex-1 min-w-0">
+                        {/* ID / Name search */}
+                        <div className="relative flex-1 min-w-0">
+                          <input
+                            id="admin-search-input"
+                            type="text"
+                            placeholder="Filter by ID or name..."
+                            value={adminSearch}
+                            onChange={(e) => setAdminSearch(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none"
+                          />
+                          <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
 
-                      return (
-                        <button
-                          type="button"
-                          key={`stat-dept-${dept}-${idx}`}
-                          onClick={() => setAdminDeptFilter(isActiveDept ? "All" : dept)}
-                          aria-pressed={isActiveDept}
-                          className={`text-left rounded-xl border p-4 flex flex-col justify-between tactile-press cursor-pointer ${
-                            isActiveDept
-                              ? "bg-[#e6f2ee] border-[#063b30] ring-2 ring-[#063b30]/15 shadow-sm"
-                              : "bg-[#f8fbf9] border-[#cbdad5] hover:bg-white hover:border-[#063b30]/40 hover:shadow-xs"
-                          }`}
+                        {/* Department dropdown */}
+                        <select
+                          id="admin-dept-filter"
+                          value={adminDeptFilter}
+                          onChange={(e) => setAdminDeptFilter(e.target.value)}
+                          className="w-full sm:w-auto max-w-full bg-white border border-[#E3E6EA] text-[#111827] font-normal text-[13px] px-3 py-2 rounded-[6px] outline-none focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 cursor-pointer"
                         >
-                          <div className="space-y-2 w-full">
-                            <div className="flex items-start justify-between gap-2">
-                              <span className={`text-[10px] font-black uppercase tracking-wider block max-w-full truncate ${isActiveDept ? "text-[#063b30]" : "text-slate-500"}`} title={dept}>
-                                {dept}
-                              </span>
-                              {isActiveDept && (
-                                <span className="text-[9px] font-extrabold uppercase bg-[#063b30] text-white px-1.5 py-0.5 rounded">
-                                  Active
-                                </span>
-                              )}
-                            </div>
-                            
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-2xl font-black text-[#063b30] tabular-nums">{count}</span>
-                              <span className="text-[10px] text-slate-600 font-medium">
-                                {count === 1 ? "doctor" : "doctors"} active
-                              </span>
-                            </div>
+                          <option value="All">All departments</option>
+                          {uniqueDepts.map((d, idx) => (
+                            <option key={`fltr-dept-${d}-${idx}`} value={d}>{d}</option>
+                          ))}
+                        </select>
+                      </div>
 
-                            {/* visual micro progress bar */}
-                            <div className="w-full bg-white rounded-full h-1.5 overflow-hidden border border-[#cbdad5]/60">
-                              <div 
-                                className="bg-[#063b30] h-full rounded-full transition-all duration-500" 
-                                style={{ width: `${percentage}%` }}
-                              ></div>
-                            </div>
-                          </div>
-
-                          {/* Mini breakdown of shifts */}
-                          <div className="mt-4 pt-3 border-t border-[#cbdad5]/60 flex flex-wrap gap-1.5 w-full">
-                            {Object.entries(shiftCounts).map(([shiftName, shiftCount], idx) => {
-                              const labelAr = SHIFT_MAP_AR[shiftName] || shiftName;
-                              return (
-                                <span 
-                                  key={`stat-shift-${shiftName}-${idx}`} 
-                                  className="text-[9px] bg-white border border-[#cbdad5] text-slate-700 font-bold px-1.5 py-0.5 rounded flex items-center gap-1"
-                                >
-                                  <span>{labelAr}:</span>
-                                  <span className="text-[#063b30] font-black tabular-nums">{shiftCount}</span>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Controls and Export Action Row */}
-              <div className="bg-white rounded-xl border border-[#cbdad5] p-6 shadow-sm space-y-4">
-                <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
-                  
-                  <div className="flex flex-col sm:flex-row gap-2.5 flex-1 max-w-2xl">
-                    {/* ID / Name search */}
-                    <div className="relative flex-1">
-                      <input
-                        id="admin-search-input"
-                        type="text"
-                        placeholder="Filter by ID, English or Arabic Name..."
-                        value={adminSearch}
-                        onChange={(e) => setAdminSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-[#cbdad5] rounded-lg text-sm text-slate-800 focus:bg-white focus:border-[#063b30] outline-none transition-all"
-                      />
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      {/* Shift Filter */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[
+                          { id: "All", label: "All shifts" },
+                          { id: "Morning shift", label: "Morning" },
+                          { id: "Evening shift", label: "Evening" },
+                          { id: "Night shift", label: "Night" },
+                          { id: "24h", label: "24h duty" }
+                        ].map((opt) => (
+                          <button
+                            key={`shift-pill-${opt.id}`}
+                            type="button"
+                            onClick={() => setAdminShiftFilter(opt.id)}
+                            className={`px-2.5 py-1.5 rounded-[6px] text-[13px] font-semibold border cursor-pointer ${
+                              adminShiftFilter === opt.id
+                                ? "bg-[#063b30] text-white border-[#063b30]"
+                                : "bg-white text-[#111827] border-[#E3E6EA] hover:bg-[#F6F7F9]"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
-                    {/* Department dropdown */}
-                    <select
-                      id="admin-dept-filter"
-                      value={adminDeptFilter}
-                      onChange={(e) => setAdminDeptFilter(e.target.value)}
-                      className="bg-slate-50 border border-[#cbdad5] text-[#063b30] font-bold text-xs uppercase px-3.5 py-2 rounded-lg outline-none focus:border-[#063b30] transition-all cursor-pointer"
-                    >
-                      <option value="All">All Departments</option>
-                      {uniqueDepts.map((d, idx) => (
-                        <option key={`fltr-dept-${d}-${idx}`} value={d}>{d}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Shift Filter Pills */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                      { id: "All", label: "All Shifts" },
-                      { id: "Morning shift", label: "Morning" },
-                      { id: "Evening shift", label: "Evening" },
-                      { id: "Night shift", label: "Night" },
-                      { id: "24h", label: "24h Duty" }
-                    ].map((opt) => (
-                      <button
-                        key={`shift-pill-${opt.id}`}
-                        type="button"
-                        onClick={() => setAdminShiftFilter(opt.id)}
-                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border tactile-press cursor-pointer ${
-                          adminShiftFilter === opt.id
-                            ? "bg-[#063b30] text-white border-[#063b30]"
-                            : "bg-[#f8fbf9] text-slate-700 border-[#cbdad5] hover:bg-[#e6f2ee]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Actions (Download report / Reset - Split into Daily & Weekly Operations) */}
-                  <div className="flex flex-col md:flex-row md:items-stretch xl:items-center gap-4 w-full xl:w-auto">
-                    {/* Daily Operations */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 border-b md:border-b-0 md:border-r border-slate-200 pb-4 md:pb-0 pr-0 md:pr-4">
-                      <div className="flex items-center gap-1.5 min-w-[55px]">
-                        <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">
+                    {/* Actions (Daily & Monthly Operations) */}
+                    <div className="pt-3 border-t border-[#E3E6EA] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-semibold text-[#4B5563]">
                           {rosterDateFilter ? "Date:" : "Daily:"}
                         </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           id="download-report-btn"
                           onClick={downloadCSVReport}
                           disabled={activeRosterCheckins.length === 0 || isDownloadingDaily}
-                          className="bg-[#063b30] hover:bg-[#042d24] text-white font-bold text-[11px] py-2 px-3 rounded shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                          className="bg-[#063b30] hover:bg-[#042d24] text-white font-semibold text-[13px] py-2 px-3 rounded-[6px] flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           title={rosterDateFilter ? `Download spreadsheet for ${rosterDateFilter}` : "Download today's spreadsheet"}
                         >
                           {isDownloadingDaily ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
-                            <FileSpreadsheet className="w-3.5 h-3.5" />
+                            <FileSpreadsheet className="w-4 h-4" />
                           )}
                           <span>
                             {isDownloadingDaily
-                              ? "DOWNLOADING..."
+                              ? "Downloading..."
                               : rosterDateFilter
-                                ? `DOWNLOAD ${rosterDateFilter} XLS`
-                                : "DOWNLOAD TODAY XLS"}
+                                ? `Download ${rosterDateFilter} XLS`
+                                : "Download today XLS"}
                           </span>
                         </button>
 
@@ -6856,20 +6694,20 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                           id="send-whatsapp-report-btn"
                           onClick={handleSendWhatsAppSheet}
                           disabled={isSendingWhatsApp}
-                          className="bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-[11px] py-2 px-3 rounded shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                          className="bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] font-semibold text-[13px] py-2 px-3 rounded-[6px] flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           title={rosterDateFilter ? `Send ${rosterDateFilter} spreadsheet directly to the WhatsApp group` : "Send today's spreadsheet directly to the WhatsApp group"}
                         >
                           {isSendingWhatsApp ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
-                            <Send className="w-3.5 h-3.5" />
+                            <Send className="w-4 h-4 text-[#4B5563]" />
                           )}
                           <span>
                             {isSendingWhatsApp
-                              ? "SENDING TO WHATSAPP..."
+                              ? "Sending..."
                               : rosterDateFilter
-                                ? `SEND ${rosterDateFilter} TO WHATSAPP`
-                                : "SEND TO WHATSAPP"}
+                                ? `Send ${rosterDateFilter} to WhatsApp`
+                                : "Send to WhatsApp"}
                           </span>
                         </button>
                         
@@ -6877,362 +6715,330 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                           id="clear-all-records-btn"
                           onClick={handleClearAllCheckins}
                           disabled={isDownloadingDaily || isSendingWhatsApp}
-                          className="bg-red-50 hover:bg-red-100 text-red-700 font-bold text-[11px] py-2 px-3 rounded border border-red-200 transition-colors disabled:opacity-50 cursor-pointer"
+                          className="bg-white hover:bg-rose-50 text-rose-700 font-semibold text-[13px] py-2 px-3 rounded-[6px] border border-rose-200 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           title="Clear All Submissions for today only"
                         >
-                          RESET TODAY
+                          Reset today
                         </button>
                       </div>
-                    </div>
 
-                    {/* Monthly Operations (30-Day Rolling Window) */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                      <div className="flex items-center gap-1.5 min-w-[55px]">
-                        <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">Monthly:</span>
-                      </div>
                       <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-semibold text-[#4B5563]">Monthly:</span>
                         <button
                           id="download-monthly-report-btn"
                           onClick={downloadMonthlyCSVReport}
                           disabled={isDownloadingMonthly}
-                          className="bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px] py-2 px-3 rounded shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                          className="bg-white hover:bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] font-semibold text-[13px] py-2 px-3 rounded-[6px] flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           title="Download monthly cumulative sheet (30-day rolling roster)"
                         >
                           {isDownloadingMonthly ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
-                            <FileSpreadsheet className="w-3.5 h-3.5" />
+                            <FileSpreadsheet className="w-4 h-4 text-[#4B5563]" />
                           )}
-                          <span>{isDownloadingMonthly ? "DOWNLOADING..." : "DOWNLOAD MONTHLY XLS (30 DAYS)"}</span>
+                          <span>{isDownloadingMonthly ? "Downloading..." : "Download monthly XLS"}</span>
                         </button>
                         
                         <button
                           id="clear-monthly-records-btn"
                           onClick={handleClearMonthlyCheckins}
                           disabled={isDownloadingMonthly}
-                          className="bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[11px] py-2 px-3 rounded border border-amber-200 transition-colors disabled:opacity-50"
+                          className="bg-white hover:bg-amber-50 text-amber-900 font-semibold text-[13px] py-2 px-3 rounded-[6px] border border-amber-300 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           title="Reset monthly cumulative sheet database"
                         >
-                          RESET MONTHLY
+                          Reset monthly
                         </button>
                       </div>
                     </div>
                   </div>
 
-                </div>
+                  {/* Persistent Physician Directory & Phone Manager Card */}
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setIsPhoneManagerExpanded((prev) => !prev)}
+                      className="w-full px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-[#F6F7F9] transition-colors cursor-pointer"
+                      aria-expanded={isPhoneManagerExpanded}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Phone className="w-4 h-4 text-[#4B5563] shrink-0" />
+                        <span className="font-semibold text-[#111827] text-[15px] truncate">Physician phone directory</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#063b30] shrink-0">
+                        <span>{isPhoneManagerExpanded ? "Hide" : "Expand"}</span>
+                        {isPhoneManagerExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </div>
+                    </button>
 
-                {/* CSV Format Notice */}
-                <div className="bg-[#e6f2ee] rounded-lg p-4 border border-[#cbdad5] flex items-start gap-3 text-xs text-[#063b30]">
-                  <Info className="w-4.5 h-4.5 text-emerald-700 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold text-[#063b30]">All-Sheet Live Synchronization Active:</span>
-                    <p className="mt-0.5 text-slate-600 font-medium">
-                      Edits made to any doctor on today's roster or any previous date automatically update the 30-Day Monthly Cumulative Sheet, Daily Excel Sheet, WhatsApp Group Sheet Dispatch, and Inpatient Ward Calls duty roster.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Persistent Physician Directory & Phone Manager Card (Collapsible for faster roster scanning) */}
-              <div className="bg-white rounded-xl border border-[#cbdad5] shadow-sm overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setIsPhoneManagerExpanded((prev) => !prev)}
-                  className="w-full px-6 py-4 flex items-center justify-between hover:bg-[#f8fbf9] transition-colors cursor-pointer"
-                  aria-expanded={isPhoneManagerExpanded}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Phone className="w-4.5 h-4.5 text-[#063b30]" />
-                    <span className="font-extrabold text-slate-950 text-sm sm:text-base">Persistent Physician Phone Database</span>
-                    <span className="text-[10px] bg-[#e6f2ee] text-[#063b30] font-bold px-2.5 py-0.5 rounded-full border border-[#cbdad5]">
-                      QUICK PHONE LOOKUP & UPDATE
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#063b30]">
-                    <span>{isPhoneManagerExpanded ? "Hide" : "Expand"}</span>
-                    {isPhoneManagerExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  </div>
-                </button>
-
-                {isPhoneManagerExpanded && (
-                <div className="p-6 pt-2 border-t border-slate-100">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Left Column: Search & Select Doctor */}
-                  <div className="space-y-3">
-                    <label htmlFor="directory-search-input" className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                      Search Persistent Physician Database (ID or Name)
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="directory-search-input"
-                        type="text"
-                        placeholder="Search by ID, name or arabic name..."
-                        value={directorySearch}
-                        onChange={(e) => setDirectorySearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-[#cbdad5] rounded-lg text-sm text-slate-800 focus:bg-white focus:border-[#063b30] outline-none transition-all"
-                      />
-                      <Search className="w-4.5 h-4.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-
-                    {/* Suggestions list for Directory Search */}
-                    <AnimatePresence>
-                      {directorySuggestions.length > 0 && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -5 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -5 }}
-                          className="bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100 z-10 relative"
-                        >
-                          {directorySuggestions.map((doc, idx) => (
-                            <button
-                              key={`dir-${doc.id}-${idx}`}
-                              type="button"
-                              onClick={() => handleSelectDirectoryDoctor(doc)}
-                              className="w-full px-4 py-2 text-left text-xs hover:bg-slate-50 transition-colors flex items-center justify-between"
-                            >
-                              <div className="truncate pr-2">
-                                <span className="font-mono font-bold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200 text-[10px] mr-2">
-                                  {doc.id}
-                                </span>
-                                <span className="font-semibold text-slate-800">{doc.name}</span>
-                              </div>
-                              <span className="text-slate-500 font-bold arabic-font text-right shrink-0" dir="rtl">{doc.arabicName}</span>
-                            </button>
-                          ))}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  {/* Right Column: Update Phone Number Form */}
-                  <div className="bg-slate-50 rounded-lg p-4 border border-slate-200 flex flex-col justify-between">
-                    {selectedDirectoryDoctor ? (
-                      <div className="space-y-4">
-                        <div className="flex items-start justify-between">
-                          <div className="min-w-0">
-                            <h4 className="text-sm font-bold text-slate-900 truncate">{selectedDirectoryDoctor.name}</h4>
-                            <p className="text-[10px] text-slate-500 font-mono mt-0.5 uppercase truncate">
-                              ID: {selectedDirectoryDoctor.id} | Dept: {selectedDirectoryDoctor.department}
-                            </p>
-                          </div>
-                          <span className="text-xs font-bold text-[#063b30] arabic-font shrink-0" dir="rtl">
-                            {selectedDirectoryDoctor.arabicName}
-                          </span>
+                    {isPhoneManagerExpanded && (
+                    <div className="p-5 pt-4 border-t border-[#E3E6EA]">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                      {/* Left Column: Search & Select Doctor */}
+                      <div className="space-y-2.5">
+                        <label htmlFor="directory-search-input" className="text-[14px] font-semibold text-[#111827] block">
+                          Search physician database (ID or name)
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="directory-search-input"
+                            type="text"
+                            placeholder="Search by ID or name..."
+                            value={directorySearch}
+                            onChange={(e) => setDirectorySearch(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2 bg-white border border-[#E3E6EA] rounded-[6px] text-[14px] text-[#111827] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none"
+                          />
+                          <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
 
-                        <div className="space-y-1.5">
-                          <label htmlFor="directory-phone-input" className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                            Set Persistent Phone Number
-                          </label>
-                          <div className="flex gap-2">
-                            <input
-                              id="directory-phone-input"
-                              type="text"
-                              placeholder="e.g. 01012345678"
-                              value={directoryPhoneInput}
-                              onChange={(e) => setDirectoryPhoneInput(e.target.value)}
-                              className="flex-1 px-3 py-2 bg-white border border-[#cbdad5] rounded-lg focus:border-[#063b30] outline-none text-slate-800 text-sm font-semibold transition-all"
-                            />
-                            <button
-                              onClick={handleSaveDirectoryPhone}
-                              disabled={isSavingDirectoryPhone}
-                              className="px-4 py-2 bg-[#063b30] hover:bg-[#042d24] text-white text-xs font-bold rounded-lg transition-colors uppercase disabled:opacity-50"
+                        {/* Suggestions list for Directory Search */}
+                        <AnimatePresence>
+                          {directorySuggestions.length > 0 && (
+                            <motion.div
+                              initial={{ opacity: 0, y: -4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              className="bg-white border border-[#E3E6EA] rounded-[6px] shadow-md max-h-48 overflow-y-auto divide-y divide-[#E3E6EA] z-10 relative"
                             >
-                              {isSavingDirectoryPhone ? "Saving..." : "Save"}
-                            </button>
-                          </div>
-                          {directoryMessage && (
-                            <p className="text-[11px] font-semibold text-emerald-700 mt-1 flex items-center gap-1">
-                              <CheckCircle className="w-3.5 h-3.5" />
-                              <span>{directoryMessage}</span>
-                            </p>
+                              {directorySuggestions.map((doc, idx) => (
+                                <button
+                                  key={`dir-${doc.id}-${idx}`}
+                                  type="button"
+                                  onClick={() => handleSelectDirectoryDoctor(doc)}
+                                  className="w-full px-3.5 py-2 text-left text-[13px] hover:bg-[#F6F7F9] flex items-center justify-between gap-2 cursor-pointer"
+                                >
+                                  <div className="truncate">
+                                    <span className="font-mono font-normal bg-[#F6F7F9] text-[#111827] px-1.5 py-0.5 rounded-[4px] border border-[#E3E6EA] text-[13px] mr-2">
+                                      {doc.id}
+                                    </span>
+                                    <span className="font-semibold text-[#111827]">{doc.name}</span>
+                                  </div>
+                                  <span className="text-[#4B5563] font-normal arabic-font text-right shrink-0" dir="rtl" lang="ar">{doc.arabicName}</span>
+                                </button>
+                              ))}
+                            </motion.div>
                           )}
-                        </div>
+                        </AnimatePresence>
                       </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center py-6 text-center text-slate-400 h-full">
-                        <Phone className="w-8 h-8 text-slate-300 mb-1.5" />
-                        <p className="text-xs font-medium">Select a physician from search to manage their persistent phone number.</p>
+
+                      {/* Right Column: Update Phone Number Form */}
+                      <div className="bg-[#F6F7F9] rounded-[6px] p-4 border border-[#E3E6EA] flex flex-col justify-between">
+                        {selectedDirectoryDoctor ? (
+                          <div className="space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h4 className="text-[14px] font-semibold text-[#111827] truncate">{selectedDirectoryDoctor.name}</h4>
+                                <p className="text-[13px] text-[#4B5563] font-mono mt-0.5 truncate">
+                                  ID: {selectedDirectoryDoctor.id} · {selectedDirectoryDoctor.department}
+                                </p>
+                              </div>
+                              <span className="text-[13px] font-normal text-[#4B5563] arabic-font shrink-0" dir="rtl" lang="ar">
+                                {selectedDirectoryDoctor.arabicName}
+                              </span>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label htmlFor="directory-phone-input" className="text-[13px] font-semibold text-[#111827] block">
+                                Phone number
+                              </label>
+                              <div className="flex gap-2">
+                                <input
+                                  id="directory-phone-input"
+                                  type="text"
+                                  placeholder="e.g. 01012345678"
+                                  value={directoryPhoneInput}
+                                  onChange={(e) => setDirectoryPhoneInput(e.target.value)}
+                                  className="flex-1 min-w-0 px-3 py-2 bg-white border border-[#E3E6EA] rounded-[6px] focus:border-[#063b30] focus:ring-2 focus:ring-[#063b30]/20 outline-none text-[#111827] text-[14px] font-normal"
+                                />
+                                <button
+                                  onClick={handleSaveDirectoryPhone}
+                                  disabled={isSavingDirectoryPhone}
+                                  className="px-4 py-2 bg-[#063b30] hover:bg-[#042d24] text-white text-[13px] font-semibold rounded-[6px] disabled:opacity-50 cursor-pointer"
+                                >
+                                  {isSavingDirectoryPhone ? "Saving..." : "Save"}
+                                </button>
+                              </div>
+                              {directoryMessage && (
+                                <p className="text-[13px] font-normal text-[#063b30] mt-1 flex items-center gap-1">
+                                  <CheckCircle className="w-3.5 h-3.5" />
+                                  <span>{directoryMessage}</span>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-4 text-center text-[#4B5563] h-full">
+                            <p className="text-[13px] font-normal">Select a physician to edit their phone number.</p>
+                          </div>
+                        )}
                       </div>
+                    </div>
+                    </div>
                     )}
                   </div>
-                </div>
-                </div>
-                )}
-              </div>
 
-              {/* Check-ins Error Banner */}
-              {checkinsError && (
-                <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3.5 rounded-xl flex items-center justify-between text-xs font-semibold shadow-xs">
-                  <div className="flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span>{checkinsError}</span>
-                  </div>
-                  <button
-                    onClick={() => (rosterDateFilter ? fetchCheckinsForDate(rosterDateFilter) : fetchCheckins())}
-                    className="px-3 py-1 bg-white border border-rose-300 rounded-lg font-bold hover:bg-rose-100 transition-colors cursor-pointer text-xs"
-                  >
-                    Retry
-                  </button>
-                </div>
-              )}
-
-              {/* Live Roster Summary List matching Geometric border style */}
-              <div className="bg-white rounded-xl border border-[#cbdad5] shadow-sm overflow-hidden p-6 space-y-6">
-                
-                <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <h3 className="font-extrabold text-slate-950 text-base flex items-center gap-2">
-                    <Layers className="w-4.5 h-4.5 text-[#063b30]" />
-                    <span>
-                      {rosterDateFilter
-                        ? `Roster for ${rosterDateFilter} Grouped by Clinic`
-                        : "Active Roster Grouped by Clinic"}
-                    </span>
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleOpenAddCheckinModal}
-                    className="text-xs font-bold text-[#063b30] bg-[#e6f2ee] hover:bg-[#d5e8e1] px-3 py-1.5 rounded-lg border border-[#cbdad5] transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{rosterDateFilter ? `Add Doctor to ${rosterDateFilter}` : "Add Doctor to Today"}</span>
-                  </button>
-                </div>
-
-                {/* Render grouped department rosters exactly like the design HTML */}
-                {(() => {
-                  // Group check-ins
-                  const grouped: { [key: string]: CheckIn[] } = {};
-                  filteredCheckins.forEach((c) => {
-                    if (!grouped[c.department]) {
-                      grouped[c.department] = [];
-                    }
-                    grouped[c.department].push(c);
-                  });
-
-                  if ((loadingCheckins || loadingDateCheckins) && activeRosterCheckins.length === 0) {
-                    return <CardGridSkeleton cards={4} />;
-                  }
-
-                  const groupKeys = Object.keys(grouped);
-                  if (groupKeys.length === 0) {
-                    return (
-                      <EmptyState
-                        icon={Users}
-                        title={
-                          adminSearch || adminDeptFilter !== "All"
-                            ? "No Matching Personnel"
-                            : rosterDateFilter
-                              ? `No Check-Ins Recorded on ${rosterDateFilter}`
-                              : "No Active Check-Ins"
-                        }
-                        description={
-                          adminSearch || adminDeptFilter !== "All"
-                            ? "No personnel match your search query or department filter."
-                            : rosterDateFilter
-                              ? `No doctors were recorded on ${rosterDateFilter}. You can add a doctor to this date using the button below.`
-                              : "No doctors have checked in yet today. The roster will populate automatically as physicians check in."
-                        }
-                        actionLabel={
-                          adminSearch || adminDeptFilter !== "All"
-                            ? "Clear Filters"
-                            : rosterDateFilter
-                              ? `Add Doctor to ${rosterDateFilter}`
-                              : "Add Doctor Check-In"
-                        }
-                        onAction={() => {
-                          if (adminSearch || adminDeptFilter !== "All") {
-                            setAdminSearch("");
-                            setAdminDeptFilter("All");
-                          } else {
-                            handleOpenAddCheckinModal();
-                          }
-                        }}
-                      />
-                    );
-                  }
-
-                  return (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {groupKeys.map((dept, idx) => (
-                        <div key={`grp-${dept}-${idx}`} className="space-y-3">
-                          <div className="flex items-center gap-2">
-                            <div className="h-[1px] flex-1 bg-slate-200"></div>
-                            <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">{dept}</span>
-                            <div className="h-[1px] flex-1 bg-slate-200"></div>
-                          </div>
-                          
-                          <div className="space-y-2">
-                            {grouped[dept].map((c, cIdx) => (
-                              <div key={`chk-${c.id}-${c.timestamp || ''}-${cIdx}`} className="flex items-center justify-between text-xs p-3.5 bg-[#f8fbf9] hover:bg-white transition-colors rounded-xl border border-[#cbdad5]">
-                                <div className="flex flex-col gap-1 min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-mono font-bold tabular-nums bg-white px-2 py-0.5 rounded border border-[#cbdad5] text-[#063b30] text-[10px] shrink-0">{c.id}</span>
-                                    <span className="font-bold text-slate-900 truncate">{c.doctorName}</span>
-                                  </div>
-                                  <div className="flex items-center gap-3 text-[10px] text-slate-600 font-mono tabular-nums pl-0.5 flex-wrap">
-                                    <div className="flex items-center gap-1">
-                                      <Clock className="w-3 h-3 text-[#063b30] opacity-75" />
-                                      <span>{formatTimestamp(c.timestamp)}</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                      {c.mobileNumber ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => copyToClipboard(c.mobileNumber || "", `Phone ${c.mobileNumber}`)}
-                                          className="flex items-center gap-1 text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-200 cursor-pointer transition-colors"
-                                          title="Click to copy phone number"
-                                        >
-                                          <Phone className="w-2.5 h-2.5 text-emerald-700" />
-                                          <span>{c.mobileNumber}</span>
-                                        </button>
-                                      ) : (
-                                        <span className="text-[9px] text-slate-500 italic bg-slate-100 px-1.5 py-0.5 rounded">No phone</span>
-                                      )}
-                                      <button
-                                        onClick={() => handleEditCheckedInPhone(c.id, c.mobileNumber || "")}
-                                        className="p-1.5 min-w-[32px] min-h-[32px] flex items-center justify-center text-[#084c3e] hover:text-[#063b30] hover:bg-[#e6f2ee] rounded transition-colors cursor-pointer"
-                                        title="Edit physician phone number"
-                                        aria-label={`Edit phone number for Dr. ${c.doctorName}`}
-                                      >
-                                        <Phone className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <span className="font-bold text-[#063b30] arabic-font" dir="rtl">{c.doctorArabicName}</span>
-                                  <span className="bg-[#e6f2ee] text-[#063b30] border border-[#b5d6c9] px-2 py-0.5 rounded text-[9px] font-bold">
-                                    {formatShiftsForDisplay(c.shifts)}
-                                  </span>
-                                  <button
-                                    id={`edit-checkin-btn-${c.id}`}
-                                    onClick={() => handleOpenEditCheckinModal(c)}
-                                    className="p-1.5 min-w-[32px] min-h-[32px] flex items-center justify-center text-[#063b30] hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
-                                    title="Edit physician check-in details (Name, Specialty, Shifts, Phone, Date)"
-                                    aria-label={`Edit check-in for Dr. ${c.doctorName}`}
-                                  >
-                                    <Edit className="w-4 h-4" />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteCheckin(c.id, c.timestamp)}
-                                    className="p-1.5 min-w-[32px] min-h-[32px] flex items-center justify-center text-rose-700 hover:text-rose-800 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
-                                    title="Delete physician check-in"
-                                    aria-label={`Delete check-in for Dr. ${c.doctorName}`}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
+                  {/* Check-ins Error Banner */}
+                  {checkinsError && (
+                    <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3.5 rounded-[6px] flex items-center justify-between text-[13px] font-normal">
+                      <div className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        <span>{checkinsError}</span>
+                      </div>
+                      <button
+                        onClick={() => (rosterDateFilter ? fetchCheckinsForDate(rosterDateFilter) : fetchCheckins())}
+                        className="px-3 py-1 bg-white border border-rose-300 rounded-[6px] font-semibold hover:bg-rose-100 cursor-pointer text-[13px]"
+                      >
+                        Retry
+                      </button>
                     </div>
-                  );
-                })()}
+                  )}
 
-              </div>
+                  {/* Live Roster Summary List */}
+                  <div className="bg-white rounded-[8px] border border-[#E3E6EA] overflow-hidden p-4 sm:p-5 space-y-5">
+                    <div className="border-b border-[#E3E6EA] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <h3 className="font-semibold text-[#111827] text-[15px]">
+                        {rosterDateFilter
+                          ? `Roster for ${rosterDateFilter} by clinic`
+                          : "Active roster by clinic"}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={handleOpenAddCheckinModal}
+                        className="text-[13px] font-semibold text-[#111827] bg-white hover:bg-[#F6F7F9] px-3 py-1.5 rounded-[6px] border border-[#E3E6EA] flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4 text-[#4B5563]" />
+                        <span>{rosterDateFilter ? `Add doctor to ${rosterDateFilter}` : "Add doctor to today"}</span>
+                      </button>
+                    </div>
+
+                    {(() => {
+                      const grouped: { [key: string]: CheckIn[] } = {};
+                      filteredCheckins.forEach((c) => {
+                        if (!grouped[c.department]) {
+                          grouped[c.department] = [];
+                        }
+                        grouped[c.department].push(c);
+                      });
+
+                      if ((loadingCheckins || loadingDateCheckins) && activeRosterCheckins.length === 0) {
+                        return <CardGridSkeleton cards={4} />;
+                      }
+
+                      const groupKeys = Object.keys(grouped);
+                      if (groupKeys.length === 0) {
+                        return (
+                          <EmptyState
+                            icon={Users}
+                            title={
+                              adminSearch || adminDeptFilter !== "All"
+                                ? "No matching personnel"
+                                : rosterDateFilter
+                                  ? `No check-ins on ${rosterDateFilter}`
+                                  : "No active check-ins"
+                            }
+                            description={
+                              adminSearch || adminDeptFilter !== "All"
+                                ? "No personnel match your search query or department filter."
+                                : rosterDateFilter
+                                  ? `No doctors were recorded on ${rosterDateFilter}.`
+                                  : "No doctors have checked in yet today."
+                            }
+                            actionLabel={
+                              adminSearch || adminDeptFilter !== "All"
+                                ? "Clear filters"
+                                : rosterDateFilter
+                                  ? `Add doctor to ${rosterDateFilter}`
+                                  : "Add doctor check-in"
+                            }
+                            onAction={() => {
+                              if (adminSearch || adminDeptFilter !== "All") {
+                                setAdminSearch("");
+                                setAdminDeptFilter("All");
+                              } else {
+                                handleOpenAddCheckinModal();
+                              }
+                            }}
+                          />
+                        );
+                      }
+
+                      return (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                          {groupKeys.map((dept, idx) => (
+                            <div key={`grp-${dept}-${idx}`} className="space-y-2.5 min-w-0">
+                              <div className="flex items-center justify-between border-b border-[#E3E6EA] pb-1.5">
+                                <span className="text-[13px] font-semibold text-[#111827]">{dept}</span>
+                                <span className="text-[13px] font-normal text-[#4B5563] tabular-nums">{grouped[dept].length}</span>
+                              </div>
+                              
+                              <div className="border border-[#E3E6EA] rounded-[6px] divide-y divide-[#E3E6EA] bg-white overflow-hidden">
+                                {grouped[dept].map((c, cIdx) => (
+                                  <div key={`chk-${c.id}-${c.timestamp || ''}-${cIdx}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px] p-3 bg-white hover:bg-[#F6F7F9]/60">
+                                    <div className="flex flex-col gap-1 min-w-0">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="font-mono font-normal tabular-nums bg-[#F6F7F9] px-2 py-0.5 rounded-[4px] border border-[#E3E6EA] text-[#111827] text-[13px] shrink-0">{c.id}</span>
+                                        <span className="font-semibold text-[#111827] truncate">{c.doctorName}</span>
+                                      </div>
+                                      <div className="flex items-center gap-3 text-[13px] text-[#4B5563] font-mono tabular-nums flex-wrap">
+                                        <span>{formatTimestamp(c.timestamp)}</span>
+                                        <div className="flex items-center gap-1">
+                                          {c.mobileNumber ? (
+                                            <button
+                                              type="button"
+                                              onClick={() => copyToClipboard(c.mobileNumber || "", `Phone ${c.mobileNumber}`)}
+                                              className="flex items-center gap-1 text-[#111827] bg-[#F6F7F9] hover:bg-slate-200/70 px-1.5 py-0.5 rounded-[4px] border border-[#E3E6EA] cursor-pointer"
+                                              title="Click to copy phone number"
+                                            >
+                                              <Phone className="w-3 h-3 text-[#4B5563]" />
+                                              <span>{c.mobileNumber}</span>
+                                            </button>
+                                          ) : (
+                                            <span className="text-[13px] text-[#6B7280]">No phone</span>
+                                          )}
+                                          <button
+                                            onClick={() => handleEditCheckedInPhone(c.id, c.mobileNumber || "")}
+                                            className="p-1 text-[#4B5563] hover:text-[#111827] hover:bg-[#F6F7F9] rounded-[4px] cursor-pointer"
+                                            title="Edit physician phone number"
+                                            aria-label={`Edit phone number for Dr. ${c.doctorName}`}
+                                          >
+                                            <Edit className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                                      <span className="font-normal text-[#4B5563] arabic-font text-[13px]" dir="rtl" lang="ar">{c.doctorArabicName}</span>
+                                      <span className="bg-[#F6F7F9] text-[#111827] border border-[#E3E6EA] px-2 py-0.5 rounded-[4px] text-[13px] font-semibold">
+                                        {formatShiftsForDisplay(c.shifts)}
+                                      </span>
+                                      <div className="flex items-center gap-0.5">
+                                        <button
+                                          id={`edit-checkin-btn-${c.id}`}
+                                          onClick={() => handleOpenEditCheckinModal(c)}
+                                          className="p-1.5 text-[#4B5563] hover:text-[#111827] hover:bg-[#F6F7F9] rounded-[4px] cursor-pointer"
+                                          title="Edit physician check-in details"
+                                          aria-label={`Edit check-in for Dr. ${c.doctorName}`}
+                                        >
+                                          <Edit className="w-4 h-4" />
+                                        </button>
+                                        <button
+                                          onClick={() => handleDeleteCheckin(c.id, c.timestamp)}
+                                          className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-[4px] cursor-pointer"
+                                          title="Delete physician check-in"
+                                          aria-label={`Delete check-in for Dr. ${c.doctorName}`}
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
                 </div>
               )}
 

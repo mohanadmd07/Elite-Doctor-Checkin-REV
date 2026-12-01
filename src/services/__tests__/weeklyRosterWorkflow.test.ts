@@ -25,7 +25,7 @@ describe("Weekly Doctors Roster Backend & Auto-Sync Contracts", () => {
 
   it("tags upcoming scheduled dates in GET /api/checkins/dates and Admin Roster UI", () => {
     expect(serverSource).toContain("isUpcoming: date > activeTodayDate");
-    expect(appSource).toContain("UPCOMING WEEKLY SCHEDULE");
+    expect(appSource).toContain("Upcoming weekly schedule");
     expect(appSource).toContain("EntryModeSelector");
     expect(appSource).toContain("WeeklyRosterPlanner");
   });

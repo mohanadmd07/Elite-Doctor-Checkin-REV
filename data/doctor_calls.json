@@ -1,5 +1,877 @@
 [
   {
+    "id": "call_msg_msg_nov1_night_1796089483289",
+    "callDate": "2026-10-31",
+    "createdAt": "2026-12-01T01:44:43.289Z",
+    "room": "302",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "علي كامل",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Night Ward Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "surgeon_oct31_night",
+        "name": "Dr. Oct31 Night Surgeon",
+        "phone": "01099998888",
+        "waPhone": "201099998888",
+        "shifts": [
+          "Night shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Night Ward Nurse\nDate: 11/1/2026, 12:30:00 AM\nLocation: Elite 3rd Floor\nSub.Location: Room 302\nPatient Name: علي كامل\nBed: Bed 302"
+  },
+  {
+    "id": "call_msg_msg_cardio_test_1796089483169",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:44:43.169Z",
+    "room": "305",
+    "department": "Cardiology",
+    "rawDepartment": "القلب والأوعية الدموية",
+    "patientName": "يوسف محمد",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Ward Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "cardio_202",
+        "name": "Dr. Cardiologist OnDuty",
+        "phone": "01022222222",
+        "waPhone": "201022222222",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: القلب والأوعية الدموية\nBy: Ward Nurse\nDate: 14/10/2026 10:00:00 AM\nLocation: Elite 3rd Floor\nSub.Location: Room 305\nPatient Name: يوسف محمد\nBed: Bed 305"
+  },
+  {
+    "id": "call_msg_msg_night_no_doc_1796089483166",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:44:43.166Z",
+    "room": "205",
+    "department": "Internal Medicine",
+    "rawDepartment": "الباطنة العامة",
+    "patientName": "خالد علي",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Night Nurse",
+    "dispatchedDoctors": [],
+    "status": "no_doctor_present",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الباطنة العامة\nBy: Night Nurse\nDate: 14/10/2026 9:15:00 م\nLocation: Elite 2nd Floor\nSub.Location: Room 205\nPatient Name: خالد علي\nBed: Bed 205"
+  },
+  {
+    "id": "call_msg_msg_after_8pm_1796089482711",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:44:42.711Z",
+    "room": "302",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "طارق محمود",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Nurse Station",
+    "dispatchedDoctors": [
+      {
+        "id": "doc_night",
+        "name": "Dr. Night Surgeon",
+        "phone": "01022222222",
+        "waPhone": "201022222222",
+        "shifts": [
+          "Night shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Nurse Station\nDate: 14/10/2026 8:30:00 م\nLocation: Elite 3rd Floor\nSub.Location: Room 302\nPatient Name: طارق محمود\nBed: Bed 302"
+  },
+  {
+    "id": "call_msg_3EB0_QUOTA_RECOVERY_1796089482695",
+    "callDate": "2026-10-15",
+    "createdAt": "2026-12-01T01:44:42.709Z",
+    "room": "409",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "مصطفي عبدالوهاب 1796089482695",
+    "patientBarcode": "0000263656",
+    "admittingPhysician": "Akram Assem",
+    "callerName": "Ahmed Fathy",
+    "dispatchedDoctors": [
+      {
+        "id": "901",
+        "name": "Dr. Recovered Surgeon",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "Evening shift",
+          "Night shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Ahmed Fathy\n\nDate: 15/10/2026 9:23:12 PM\n\nLocation: Elite 4th Floor\n\nSub.Location: Room 409\n\nPatient Barcode: 0000263656\nPatient Name: مصطفي عبدالوهاب 1796089482695\nAdmitting Phys: Akram Assem\nBed: Bed 409"
+  },
+  {
+    "id": "call_msg_msg_mismatch_1796089482691",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:44:42.691Z",
+    "room": "201",
+    "department": "Internal Medicine",
+    "rawDepartment": "الباطنة العامة",
+    "patientName": "سمير علي",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Nurse Station",
+    "dispatchedDoctors": [
+      {
+        "id": "401",
+        "name": "Dr. Internal Med",
+        "phone": "01000000003",
+        "waPhone": "201000000003",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الباطنة العامة\n\nBy: Nurse Station\n\nDate: 14/10/2026 11:00:00 AM\n\nLocation: Elite 2nd Floor\n\nSub.Location: Room 201\n\nPatient Name: سمير علي\nBed: Bed 201"
+  },
+  {
+    "id": "call_msg_msg_out_1796089482689",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:44:42.689Z",
+    "room": "405",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "احمد خالد",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Head Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "301",
+        "name": "Dr. General Surgeon",
+        "phone": "01000000002",
+        "waPhone": "201000000002",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Head Nurse\n\nDate: 14/10/2026 10:00:00 AM\n\nLocation: Elite 4th Floor\n\nSub.Location: Room 405\n\nPatient Name: احمد خالد\nBed: Bed 405"
+  },
+  {
+    "id": "call_msg_msg_night_call_1796089482687",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:44:42.687Z",
+    "room": "409",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "احمد سعيد",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Night Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "201",
+        "name": "Dr. On-Duty Night Surgeon",
+        "phone": "01000000001",
+        "waPhone": "201000000001",
+        "shifts": [
+          "Night shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Night Nurse\nDate: 15/10/2026 03:45:00 ص\nLocation: Elite 4th Floor\nSub.Location: Room 409\nPatient Name: احمد سعيد\nBed: Bed 409"
+  },
+  {
+    "id": "call_custom_1796089482686_40d3ca",
+    "callDate": "2026-11-30",
+    "createdAt": "2026-12-01T01:44:42.686Z",
+    "room": "OPD Cardiology Center",
+    "department": "Cardiology",
+    "rawDepartment": "Cardiology",
+    "patientName": "OPD Patient",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Telegram Call",
+    "dispatchedDoctors": [
+      {
+        "id": "202",
+        "name": "Sara Ali",
+        "phone": "01099998888",
+        "waPhone": "201099998888",
+        "shifts": [
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "rawMessage": "🩺 *OPD DOCTOR CALL* 🩺\n👨‍⚕️ Dr. @201099998888 *Sara Ali*\n\n📍 *Location:* *OPD Cardiology Center*\n🩺 *Specialty:* Cardiology\n👤 *Patient:* OPD Patient\n📞 *Phone:* 01099998888\n\n⚡ _Please attend to the patient promptly._"
+  },
+  {
+    "id": "call_msg_test_call_date_1796089482684",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:44:42.684Z",
+    "room": "409",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "مصطفي عبدالوهاب محمد خطابي",
+    "patientBarcode": "0000263656",
+    "admittingPhysician": "Akram Assem",
+    "callerName": "Nurse Fatima",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Dr. Ahmed Mohamed",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "Evening shift",
+          "Night shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Nurse Fatima\n\nDate: 14‏/10‏/2026 9:23:12 م\n\nLocation: Elite 4th Floor - Elite\n\nSub.Location: Room 409\n\nPatient Barcode: 0000263656\nPatient Name: مصطفي عبدالوهاب محمد خطابي\nAdmitting Phys: Akram Assem\nBed: Bed 409"
+  },
+  {
+    "id": "call_custom_1796089482682_7f4703",
+    "callDate": "2026-11-30",
+    "createdAt": "2026-12-01T01:44:42.682Z",
+    "room": "ER",
+    "department": "General Surgery",
+    "rawDepartment": "General Surgery",
+    "patientName": "Elite Patient",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Telegram Call",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Ahmed Mohamed",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "rawMessage": "🚨 *INPATIENT DOCTOR CALL* 🚨\n👨‍⚕️ Dr. @201012345678 *Ahmed Mohamed*\n\n📍 *Location:* Room *ER*\n🩺 *Specialty:* General Surgery\n👤 *Patient:* Elite Patient\n📞 *Phone:* 01012345678\n\n⚡ _Please attend to the patient promptly._"
+  },
+  {
+    "id": "call_custom_1796089482674_eaa91e",
+    "callDate": "2026-11-30",
+    "createdAt": "2026-12-01T01:44:42.674Z",
+    "room": "324",
+    "department": "General Surgery",
+    "rawDepartment": "General Surgery",
+    "patientName": "Elite Patient",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Telegram Call",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Ahmed Mohamed",
+        "arabicName": "أحمد محمد",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "rawMessage": "🚨 *INPATIENT DOCTOR CALL* 🚨\n👨‍⚕️ Dr. @201012345678 *Ahmed Mohamed*\n\n📍 *Location:* Room *324*\n🩺 *Specialty:* General Surgery\n👤 *Patient:* Elite Patient\n📞 *Phone:* 01012345678\n\n⚡ _Please attend to the patient promptly._"
+  },
+  {
+    "id": "call_msg_msg_nov1_night_1796089243144",
+    "callDate": "2026-10-31",
+    "createdAt": "2026-12-01T01:40:43.144Z",
+    "room": "302",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "علي كامل",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Night Ward Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "surgeon_oct31_night",
+        "name": "Dr. Oct31 Night Surgeon",
+        "phone": "01099998888",
+        "waPhone": "201099998888",
+        "shifts": [
+          "Night shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Night Ward Nurse\nDate: 11/1/2026, 12:30:00 AM\nLocation: Elite 3rd Floor\nSub.Location: Room 302\nPatient Name: علي كامل\nBed: Bed 302"
+  },
+  {
+    "id": "call_msg_msg_cardio_test_1796089243026",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:43.026Z",
+    "room": "305",
+    "department": "Cardiology",
+    "rawDepartment": "القلب والأوعية الدموية",
+    "patientName": "يوسف محمد",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Ward Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "cardio_202",
+        "name": "Dr. Cardiologist OnDuty",
+        "phone": "01022222222",
+        "waPhone": "201022222222",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: القلب والأوعية الدموية\nBy: Ward Nurse\nDate: 14/10/2026 10:00:00 AM\nLocation: Elite 3rd Floor\nSub.Location: Room 305\nPatient Name: يوسف محمد\nBed: Bed 305"
+  },
+  {
+    "id": "call_msg_msg_night_no_doc_1796089243023",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:43.023Z",
+    "room": "205",
+    "department": "Internal Medicine",
+    "rawDepartment": "الباطنة العامة",
+    "patientName": "خالد علي",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Night Nurse",
+    "dispatchedDoctors": [],
+    "status": "no_doctor_present",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الباطنة العامة\nBy: Night Nurse\nDate: 14/10/2026 9:15:00 م\nLocation: Elite 2nd Floor\nSub.Location: Room 205\nPatient Name: خالد علي\nBed: Bed 205"
+  },
+  {
+    "id": "call_msg_msg_after_8pm_1796089242636",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:42.636Z",
+    "room": "302",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "طارق محمود",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Nurse Station",
+    "dispatchedDoctors": [
+      {
+        "id": "doc_night",
+        "name": "Dr. Night Surgeon",
+        "phone": "01022222222",
+        "waPhone": "201022222222",
+        "shifts": [
+          "Night shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Nurse Station\nDate: 14/10/2026 8:30:00 م\nLocation: Elite 3rd Floor\nSub.Location: Room 302\nPatient Name: طارق محمود\nBed: Bed 302"
+  },
+  {
+    "id": "call_msg_3EB0_QUOTA_RECOVERY_1796089242611",
+    "callDate": "2026-10-15",
+    "createdAt": "2026-12-01T01:40:42.628Z",
+    "room": "409",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "مصطفي عبدالوهاب 1796089242611",
+    "patientBarcode": "0000263656",
+    "admittingPhysician": "Akram Assem",
+    "callerName": "Ahmed Fathy",
+    "dispatchedDoctors": [
+      {
+        "id": "901",
+        "name": "Dr. Recovered Surgeon",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "Evening shift",
+          "Night shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Ahmed Fathy\n\nDate: 15/10/2026 9:23:12 PM\n\nLocation: Elite 4th Floor\n\nSub.Location: Room 409\n\nPatient Barcode: 0000263656\nPatient Name: مصطفي عبدالوهاب 1796089242611\nAdmitting Phys: Akram Assem\nBed: Bed 409"
+  },
+  {
+    "id": "call_msg_msg_mismatch_1796089242608",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:42.609Z",
+    "room": "201",
+    "department": "Internal Medicine",
+    "rawDepartment": "الباطنة العامة",
+    "patientName": "سمير علي",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Nurse Station",
+    "dispatchedDoctors": [
+      {
+        "id": "401",
+        "name": "Dr. Internal Med",
+        "phone": "01000000003",
+        "waPhone": "201000000003",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الباطنة العامة\n\nBy: Nurse Station\n\nDate: 14/10/2026 11:00:00 AM\n\nLocation: Elite 2nd Floor\n\nSub.Location: Room 201\n\nPatient Name: سمير علي\nBed: Bed 201"
+  },
+  {
+    "id": "call_msg_msg_out_1796089242605",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:42.606Z",
+    "room": "405",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "احمد خالد",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Head Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "301",
+        "name": "Dr. General Surgeon",
+        "phone": "01000000002",
+        "waPhone": "201000000002",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Head Nurse\n\nDate: 14/10/2026 10:00:00 AM\n\nLocation: Elite 4th Floor\n\nSub.Location: Room 405\n\nPatient Name: احمد خالد\nBed: Bed 405"
+  },
+  {
+    "id": "call_msg_msg_night_call_1796089242603",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:42.603Z",
+    "room": "409",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "احمد سعيد",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Night Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "201",
+        "name": "Dr. On-Duty Night Surgeon",
+        "phone": "01000000001",
+        "waPhone": "201000000001",
+        "shifts": [
+          "Night shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Night Nurse\nDate: 15/10/2026 03:45:00 ص\nLocation: Elite 4th Floor\nSub.Location: Room 409\nPatient Name: احمد سعيد\nBed: Bed 409"
+  },
+  {
+    "id": "call_custom_1796089242601_04a2c9",
+    "callDate": "2026-11-30",
+    "createdAt": "2026-12-01T01:40:42.601Z",
+    "room": "ER",
+    "department": "General Surgery",
+    "rawDepartment": "General Surgery",
+    "patientName": "Elite Patient",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Telegram Call",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Ahmed Mohamed",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "rawMessage": "🚨 *INPATIENT DOCTOR CALL* 🚨\n👨‍⚕️ Dr. @201012345678 *Ahmed Mohamed*\n\n📍 *Location:* Room *ER*\n🩺 *Specialty:* General Surgery\n👤 *Patient:* Elite Patient\n📞 *Phone:* 01012345678\n\n⚡ _Please attend to the patient promptly._"
+  },
+  {
+    "id": "call_msg_test_call_date_1796089242598",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:42.598Z",
+    "room": "409",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "مصطفي عبدالوهاب محمد خطابي",
+    "patientBarcode": "0000263656",
+    "admittingPhysician": "Akram Assem",
+    "callerName": "Nurse Fatima",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Dr. Ahmed Mohamed",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "Evening shift",
+          "Night shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Nurse Fatima\n\nDate: 14‏/10‏/2026 9:23:12 م\n\nLocation: Elite 4th Floor - Elite\n\nSub.Location: Room 409\n\nPatient Barcode: 0000263656\nPatient Name: مصطفي عبدالوهاب محمد خطابي\nAdmitting Phys: Akram Assem\nBed: Bed 409"
+  },
+  {
+    "id": "call_custom_1796089242594_c11982",
+    "callDate": "2026-11-30",
+    "createdAt": "2026-12-01T01:40:42.594Z",
+    "room": "324",
+    "department": "General Surgery",
+    "rawDepartment": "General Surgery",
+    "patientName": "Elite Patient",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Telegram Call",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Ahmed Mohamed",
+        "arabicName": "أحمد محمد",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "rawMessage": "🚨 *INPATIENT DOCTOR CALL* 🚨\n👨‍⚕️ Dr. @201012345678 *Ahmed Mohamed*\n\n📍 *Location:* Room *324*\n🩺 *Specialty:* General Surgery\n👤 *Patient:* Elite Patient\n📞 *Phone:* 01012345678\n\n⚡ _Please attend to the patient promptly._"
+  },
+  {
+    "id": "call_msg_msg_nov1_night_1796089217977",
+    "callDate": "2026-10-31",
+    "createdAt": "2026-12-01T01:40:17.977Z",
+    "room": "302",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "علي كامل",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Night Ward Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "surgeon_oct31_night",
+        "name": "Dr. Oct31 Night Surgeon",
+        "phone": "01099998888",
+        "waPhone": "201099998888",
+        "shifts": [
+          "Night shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Night Ward Nurse\nDate: 11/1/2026, 12:30:00 AM\nLocation: Elite 3rd Floor\nSub.Location: Room 302\nPatient Name: علي كامل\nBed: Bed 302"
+  },
+  {
+    "id": "call_msg_msg_cardio_test_1796089217812",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:17.813Z",
+    "room": "305",
+    "department": "Cardiology",
+    "rawDepartment": "القلب والأوعية الدموية",
+    "patientName": "يوسف محمد",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Ward Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "cardio_202",
+        "name": "Dr. Cardiologist OnDuty",
+        "phone": "01022222222",
+        "waPhone": "201022222222",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: القلب والأوعية الدموية\nBy: Ward Nurse\nDate: 14/10/2026 10:00:00 AM\nLocation: Elite 3rd Floor\nSub.Location: Room 305\nPatient Name: يوسف محمد\nBed: Bed 305"
+  },
+  {
+    "id": "call_msg_msg_night_no_doc_1796089217810",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:17.810Z",
+    "room": "205",
+    "department": "Internal Medicine",
+    "rawDepartment": "الباطنة العامة",
+    "patientName": "خالد علي",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Night Nurse",
+    "dispatchedDoctors": [],
+    "status": "no_doctor_present",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الباطنة العامة\nBy: Night Nurse\nDate: 14/10/2026 9:15:00 م\nLocation: Elite 2nd Floor\nSub.Location: Room 205\nPatient Name: خالد علي\nBed: Bed 205"
+  },
+  {
+    "id": "call_msg_msg_after_8pm_1796089217390",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:17.390Z",
+    "room": "302",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "طارق محمود",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Nurse Station",
+    "dispatchedDoctors": [
+      {
+        "id": "doc_night",
+        "name": "Dr. Night Surgeon",
+        "phone": "01022222222",
+        "waPhone": "201022222222",
+        "shifts": [
+          "Night shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Nurse Station\nDate: 14/10/2026 8:30:00 م\nLocation: Elite 3rd Floor\nSub.Location: Room 302\nPatient Name: طارق محمود\nBed: Bed 302"
+  },
+  {
+    "id": "call_msg_3EB0_QUOTA_RECOVERY_1796089217373",
+    "callDate": "2026-10-15",
+    "createdAt": "2026-12-01T01:40:17.387Z",
+    "room": "409",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "مصطفي عبدالوهاب 1796089217373",
+    "patientBarcode": "0000263656",
+    "admittingPhysician": "Akram Assem",
+    "callerName": "Ahmed Fathy",
+    "dispatchedDoctors": [
+      {
+        "id": "901",
+        "name": "Dr. Recovered Surgeon",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "Evening shift",
+          "Night shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Ahmed Fathy\n\nDate: 15/10/2026 9:23:12 PM\n\nLocation: Elite 4th Floor\n\nSub.Location: Room 409\n\nPatient Barcode: 0000263656\nPatient Name: مصطفي عبدالوهاب 1796089217373\nAdmitting Phys: Akram Assem\nBed: Bed 409"
+  },
+  {
+    "id": "call_msg_msg_mismatch_1796089217367",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:17.367Z",
+    "room": "201",
+    "department": "Internal Medicine",
+    "rawDepartment": "الباطنة العامة",
+    "patientName": "سمير علي",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Nurse Station",
+    "dispatchedDoctors": [
+      {
+        "id": "401",
+        "name": "Dr. Internal Med",
+        "phone": "01000000003",
+        "waPhone": "201000000003",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الباطنة العامة\n\nBy: Nurse Station\n\nDate: 14/10/2026 11:00:00 AM\n\nLocation: Elite 2nd Floor\n\nSub.Location: Room 201\n\nPatient Name: سمير علي\nBed: Bed 201"
+  },
+  {
+    "id": "call_msg_msg_out_1796089217366",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:17.366Z",
+    "room": "405",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "احمد خالد",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Head Nurse",
+    "dispatchedDoctors": [
+      {
+        "id": "301",
+        "name": "Dr. General Surgeon",
+        "phone": "01000000002",
+        "waPhone": "201000000002",
+        "shifts": [
+          "Morning shift",
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Head Nurse\n\nDate: 14/10/2026 10:00:00 AM\n\nLocation: Elite 4th Floor\n\nSub.Location: Room 405\n\nPatient Name: احمد خالد\nBed: Bed 405"
+  },
+  {
+    "id": "call_custom_1796089217364_fead38",
+    "callDate": "2026-11-30",
+    "createdAt": "2026-12-01T01:40:17.364Z",
+    "room": "OPD Cardiology Center",
+    "department": "Cardiology",
+    "rawDepartment": "Cardiology",
+    "patientName": "OPD Patient",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Telegram Call",
+    "dispatchedDoctors": [
+      {
+        "id": "202",
+        "name": "Sara Ali",
+        "phone": "01099998888",
+        "waPhone": "201099998888",
+        "shifts": [
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "rawMessage": "🩺 *OPD DOCTOR CALL* 🩺\n👨‍⚕️ Dr. @201099998888 *Sara Ali*\n\n📍 *Location:* *OPD Cardiology Center*\n🩺 *Specialty:* Cardiology\n👤 *Patient:* OPD Patient\n📞 *Phone:* 01099998888\n\n⚡ _Please attend to the patient promptly._"
+  },
+  {
+    "id": "call_msg_test_call_date_1796089217358",
+    "callDate": "2026-10-14",
+    "createdAt": "2026-12-01T01:40:17.358Z",
+    "room": "409",
+    "department": "General Surgery",
+    "rawDepartment": "الجراحة العامة",
+    "patientName": "مصطفي عبدالوهاب محمد خطابي",
+    "patientBarcode": "0000263656",
+    "admittingPhysician": "Akram Assem",
+    "callerName": "Nurse Fatima",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Dr. Ahmed Mohamed",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "Evening shift",
+          "Night shift"
+        ]
+      }
+    ],
+    "status": "failed",
+    "notes": "",
+    "rawMessage": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Nurse Fatima\n\nDate: 14‏/10‏/2026 9:23:12 م\n\nLocation: Elite 4th Floor - Elite\n\nSub.Location: Room 409\n\nPatient Barcode: 0000263656\nPatient Name: مصطفي عبدالوهاب محمد خطابي\nAdmitting Phys: Akram Assem\nBed: Bed 409"
+  },
+  {
+    "id": "call_custom_1796089217359_d9659a",
+    "callDate": "2026-11-30",
+    "createdAt": "2026-12-01T01:40:17.359Z",
+    "room": "ER",
+    "department": "General Surgery",
+    "rawDepartment": "General Surgery",
+    "patientName": "Elite Patient",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Telegram Call",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Ahmed Mohamed",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "rawMessage": "🚨 *INPATIENT DOCTOR CALL* 🚨\n👨‍⚕️ Dr. @201012345678 *Ahmed Mohamed*\n\n📍 *Location:* Room *ER*\n🩺 *Specialty:* General Surgery\n👤 *Patient:* Elite Patient\n📞 *Phone:* 01012345678\n\n⚡ _Please attend to the patient promptly._"
+  },
+  {
+    "id": "call_custom_1796089217353_963cb4",
+    "callDate": "2026-11-30",
+    "createdAt": "2026-12-01T01:40:17.353Z",
+    "room": "324",
+    "department": "General Surgery",
+    "rawDepartment": "General Surgery",
+    "patientName": "Elite Patient",
+    "patientBarcode": "N/A",
+    "admittingPhysician": "N/A",
+    "callerName": "Telegram Call",
+    "dispatchedDoctors": [
+      {
+        "id": "101",
+        "name": "Ahmed Mohamed",
+        "arabicName": "أحمد محمد",
+        "phone": "01012345678",
+        "waPhone": "201012345678",
+        "shifts": [
+          "24 shift"
+        ]
+      }
+    ],
+    "status": "dispatched",
+    "rawMessage": "🚨 *INPATIENT DOCTOR CALL* 🚨\n👨‍⚕️ Dr. @201012345678 *Ahmed Mohamed*\n\n📍 *Location:* Room *324*\n🩺 *Specialty:* General Surgery\n👤 *Patient:* Elite Patient\n📞 *Phone:* 01012345678\n\n⚡ _Please attend to the patient promptly._"
+  },
+  {
     "id": "call_msg_msg_nov1_night_1796088241702",
     "callDate": "2026-10-31",
     "createdAt": "2026-12-01T01:24:01.702Z",
@@ -3057,7 +3929,7 @@
   {
     "id": "call_msg_3EB015F6FB16C1950B9F65_TEST",
     "callDate": "2026-10-14",
-    "createdAt": "2026-12-01T01:24:01.065Z",
+    "createdAt": "2026-12-01T01:40:17.339Z",
     "room": "409",
     "department": "General Surgery",
     "rawDepartment": "الجراحة العامة",
