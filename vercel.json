@@ -1,8 +1,13 @@
 {
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 60
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/send-daily-sheet",
-      "schedule": "0 5 * * *"
+      "schedule": "0 6 * * *"
     }
   ],
   "rewrites": [

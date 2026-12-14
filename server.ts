@@ -8,6 +8,15 @@ import fs from "fs";
 import { COMPILED_DOCTORS } from "./src/data/compiledDoctors.js";
 import { PRECOMPILED_CODE_PHONES, PRECOMPILED_NAME_PHONES } from "./src/data/compiledPhones.js";
 import { getSupabase, getSupabaseConfig, fetchAllRowsFromSupabase, resetSupabaseClient } from "./src/db/supabase.js";
+import {
+  verifyDailySheetCronAuth,
+  resolveCronTrigger,
+  evaluateCairoTimeGuard,
+  hasCronAlreadySentToday,
+  recordDailySheetDispatchLog,
+  getLastCronRun,
+  type DispatchFormat
+} from "./src/services/dailySheetCronGuard.js";
 
 // Lazy-loaded heavy modules (only loaded by Excel/SVG endpoints so hot webhooks & APIs cold-start fast)
 let cachedExcelJS: any = null;
@@ -3852,6 +3861,7 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
 
   return {
     success: anySuccess,
+    isoDate: prepared.dateInfo.isoDate,
     fileName: jpegResult?.fileName || cachedFallbackExcel?.fileName || `Physician_Checkins_${prepared.dateInfo.isoDate}.jpg`,
     jpegFileName: jpegResult?.fileName || null,
     jpegSent: dispatchResults.some((r) => r.jpegSent),
@@ -3866,19 +3876,21 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
 }
 
 // WhatsApp configuration status check endpoint
-app.get(["/api/whatsapp/status", "/whatsapp/status"], (req, res) => {
+app.get(["/api/whatsapp/status", "/whatsapp/status"], async (req, res) => {
   const hasInstanceId = Boolean(process.env.GREEN_API_ID_INSTANCE?.trim());
   const hasToken = Boolean(process.env.GREEN_API_API_TOKEN_INSTANCE?.trim());
   const rawGroupId = process.env.WHATSAPP_GROUP_ID?.trim() || "";
   const groups = parseAndNormalizeGroupIds(rawGroupId);
   const isConfigured = hasInstanceId && hasToken && groups.length > 0;
+  const lastCronRun = await getLastCronRun(getSupabase());
 
   res.json({
     configured: isConfigured,
     hasInstanceId,
     hasToken,
     groupsCount: groups.length,
-    groups
+    groups,
+    lastCronRun
   });
 });
 
@@ -3893,13 +3905,31 @@ app.post(["/api/sheet-header-sync", "/sheet-header-sync"], (req, res) => {
 
 // Manual UI trigger endpoint: POST /api/whatsapp/send-daily-sheet
 app.post(["/api/whatsapp/send-daily-sheet", "/whatsapp/send-daily-sheet"], async (req, res) => {
+  const targetDate = typeof req.body?.targetDate === "string" ? req.body.targetDate.trim() : undefined;
+  const headerBase64 = typeof req.body?.headerBase64 === "string" ? req.body.headerBase64.trim() : undefined;
+  const fallbackSheetDate = getEgyptDateInfo(targetDate).isoDate;
+  const supabase = getSupabase();
+
   try {
-    const targetDate = typeof req.body?.targetDate === "string" ? req.body.targetDate.trim() : undefined;
-    const headerBase64 = typeof req.body?.headerBase64 === "string" ? req.body.headerBase64.trim() : undefined;
     if (headerBase64) {
       LATEST_RENDERED_HEADER_BASE64 = headerBase64;
     }
     const result = await sendDailySheetToWhatsApp({ targetDate, headerBase64 });
+    const format: DispatchFormat = result.jpegSent
+      ? "jpeg"
+      : result.excelFallbackUsed
+        ? "excel-fallback"
+        : "none";
+
+    await recordDailySheetDispatchLog(supabase, {
+      sheet_date: result.isoDate || fallbackSheetDate,
+      source: "manual",
+      trigger: "manual-ui",
+      status: "sent",
+      format,
+      total_checkins: result.totalCheckins
+    });
+
     res.json({
       success: true,
       message: `Daily sheet successfully delivered to WhatsApp (${result.targetChatIds.length} group${result.targetChatIds.length > 1 ? "s" : ""})`,
@@ -3907,6 +3937,15 @@ app.post(["/api/whatsapp/send-daily-sheet", "/whatsapp/send-daily-sheet"], async
     });
   } catch (err: any) {
     console.error("Manual WhatsApp daily sheet dispatch failed:", err);
+    await recordDailySheetDispatchLog(supabase, {
+      sheet_date: fallbackSheetDate,
+      source: "manual",
+      trigger: "manual-ui",
+      status: "failed",
+      format: "none",
+      error: err?.message || String(err)
+    });
+
     res.status(500).json({
       success: false,
       error: "Failed to send daily sheet to WhatsApp",
@@ -3915,30 +3954,108 @@ app.post(["/api/whatsapp/send-daily-sheet", "/whatsapp/send-daily-sheet"], async
   }
 });
 
-// Vercel Cron automated scheduled endpoint: GET /api/cron/send-daily-sheet
+// Vercel Cron / Supabase pg_cron automated scheduled endpoint: GET /api/cron/send-daily-sheet
 app.get(["/api/cron/send-daily-sheet", "/cron/send-daily-sheet"], async (req, res) => {
-  try {
-    // Optional CRON_SECRET verification
-    const cronSecret = process.env.CRON_SECRET?.trim();
-    const authHeader = req.headers.authorization;
-    const isVercelCron = req.headers["x-vercel-cron"] === "1";
+  const supabase = getSupabase();
+  const force = req.query.force === "true";
+  const trigger = resolveCronTrigger(req.headers, req.query.trigger);
+  const sheetDate = getEgyptDateInfo().isoDate;
 
-    if (cronSecret && !isVercelCron && authHeader !== `Bearer ${cronSecret}`) {
-      console.warn("Unauthorized attempt to invoke cron endpoint /api/cron/send-daily-sheet");
-      return res.status(401).json({ error: "Unauthorized cron execution" });
+  try {
+    // 1. Auth verification (Bearer CRON_SECRET, x-vercel-cron: 1, or vercel-cron/1.0 when secret unset)
+    const authResult = verifyDailySheetCronAuth(req.headers, process.env.CRON_SECRET);
+    if (!authResult.authorized) {
+      console.warn(
+        `[DailySheetCron] Unauthorized attempt to invoke /api/cron/send-daily-sheet (reason=${authResult.reason}, trigger=${trigger})`
+      );
+      return res.status(401).json({
+        error: "Unauthorized cron execution",
+        reason: authResult.reason
+      });
     }
 
-    console.log(`[Vercel Cron] Triggering automated daily sheet dispatch at ${new Date().toISOString()}...`);
+    // 2. Auto-DST guard: ensure 8:00 AM Africa/Cairo year-round (bypassable with ?force=true)
+    const timeGuard = evaluateCairoTimeGuard({ force, minHour: 8 });
+    if (timeGuard.skip) {
+      console.log(
+        `[DailySheetCron] Skipping dispatch (reason=${timeGuard.reason}, cairoHour=${timeGuard.cairoHour}, trigger=${trigger})`
+      );
+      await recordDailySheetDispatchLog(supabase, {
+        sheet_date: timeGuard.cairoIsoDate,
+        source: "cron",
+        trigger,
+        status: "skipped",
+        format: "none",
+        error: timeGuard.reason
+      });
+      return res.status(200).json({
+        success: true,
+        skipped: true,
+        reason: timeGuard.reason,
+        cairoHour: timeGuard.cairoHour,
+        sheetDate: timeGuard.cairoIsoDate,
+        trigger
+      });
+    }
+
+    // 3. Same-day idempotency guard (never blocks ?force=true or manual UI sends)
+    if (!force) {
+      const idempotency = await hasCronAlreadySentToday(supabase, sheetDate);
+      if (idempotency.alreadySent) {
+        console.log(
+          `[DailySheetCron] Skipping duplicate cron send for ${sheetDate} (trigger=${trigger}, previousId=${idempotency.existingLog?.id})`
+        );
+        return res.status(200).json({
+          success: true,
+          skipped: true,
+          reason: "already_sent_today",
+          sheetDate,
+          trigger,
+          existingLog: idempotency.existingLog
+        });
+      }
+    }
+
+    console.log(
+      `[DailySheetCron] Triggering automated daily sheet dispatch at ${new Date().toISOString()} (trigger=${trigger}, force=${force}, sheetDate=${sheetDate})...`
+    );
     const result = await sendDailySheetToWhatsApp();
-    console.log("[Vercel Cron] Daily sheet sent successfully:", result);
+    const format: DispatchFormat = result.jpegSent
+      ? "jpeg"
+      : result.excelFallbackUsed
+        ? "excel-fallback"
+        : "none";
+
+    await recordDailySheetDispatchLog(supabase, {
+      sheet_date: result.isoDate || sheetDate,
+      source: "cron",
+      trigger,
+      status: "sent",
+      format,
+      total_checkins: result.totalCheckins
+    });
+
+    console.log("[DailySheetCron] Daily sheet sent successfully:", result);
 
     res.json({
       success: true,
       invokedAt: new Date().toISOString(),
+      trigger,
+      sheetDate: result.isoDate || sheetDate,
+      format,
       result
     });
   } catch (err: any) {
-    console.error("[Vercel Cron] Automated daily sheet dispatch failed:", err);
+    console.error("[DailySheetCron] Automated daily sheet dispatch failed:", err);
+    await recordDailySheetDispatchLog(supabase, {
+      sheet_date: sheetDate,
+      source: "cron",
+      trigger,
+      status: "failed",
+      format: "none",
+      error: err?.message || String(err)
+    });
+
     res.status(500).json({
       success: false,
       error: "Automated daily sheet dispatch failed",
