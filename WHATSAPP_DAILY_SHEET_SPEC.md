@@ -1,7 +1,7 @@
 # Specification: Automated WhatsApp Daily Sheet Delivery
 
 ## 1. Overview & Purpose
-This system automatically delivers today's physician check-in spreadsheet (`Physician_Checkins_<YYYY-MM-DD>.xlsx`) directly to a designated WhatsApp group chat as a native document attachment every morning at 8:00 AM Cairo time.
+This system automatically delivers today's physician check-in roster as **both a JPEG roster image (`Physician_Checkins_<YYYY-MM-DD>.jpg`, sent first with the Arabic morning briefing caption) and the Excel spreadsheet (`Physician_Checkins_<YYYY-MM-DD>.xlsx`, sent second)** directly to the designated WhatsApp group chat(s) every morning at 8:00 AM Cairo time.
 
 It is 100% free, runs serverlessly on Vercel via Vercel Cron, and integrates with Green-API's permanent free developer instance via REST.
 
@@ -11,11 +11,12 @@ It is 100% free, runs serverlessly on Vercel via Vercel Cron, and integrates wit
 
 | Decision # | What Was Decided | Alternatives Considered | Why This Was Chosen |
 | :--- | :--- | :--- | :--- |
-| **DEC-001** | Send actual `.xlsx` spreadsheet as a native document attachment. | Plain text summary only / summary + web link. | Clinic administration needs the exact formatted Excel roster file directly accessible within WhatsApp. |
+| **DEC-001** | Send both a JPEG roster image (first, with caption) and the `.xlsx` spreadsheet (second) as native attachments. | Excel only / JPEG only. | Instant scannability in WhatsApp mobile chat via the JPEG while preserving the full editable Excel roster for clinic administration. |
 | **DEC-002** | Deliver today's roster for the day just beginning at 8:00 AM Cairo time. | Yesterday's completed roster. | Doctors, supervisors, and operations teams require the active morning roster to coordinate incoming shifts. |
 | **DEC-003** | Use Green-API Free Developer Instance via REST (`sendFileByUpload`). | Self-hosted Baileys worker / Paid Meta BSP. | 100% free, zero server management, and fully compatible with Vercel's stateless serverless function lifecycle. |
-| **DEC-004** | Dual trigger: Automated Vercel Cron + Manual UI Button. | Cron-only automation. | Provides instantaneous test verification, debugging, and ad-hoc re-sends directly from the admin dashboard. |
+| **DEC-004** | Dual trigger: Automated Vercel Cron + Manual UI Button (both send JPEG + Excel). | Cron-only automation. | Provides instantaneous test verification, debugging, and ad-hoc re-sends directly from the admin dashboard. |
 | **DEC-005** | Schedule at `0 5 * * *` UTC with Cairo timezone offset awareness. | Static UTC hour without DST consideration. | Egypt alternates between UTC+3 (summer) and UTC+2 (winter); Vercel Crons operate in UTC. |
+| **DEC-006** | Render JPEG server-side via `@napi-rs/canvas` with bundled Tajawal + Inter fonts; isolate JPEG errors so Excel still delivers on failure. | Headless Chromium / external image API. | Fast (<300ms), proper Skia/HarfBuzz Arabic RTL shaping, lightweight on Vercel Serverless, and zero extra Supabase queries. |
 
 ---
 

@@ -3408,8 +3408,20 @@ interface DailySheetGenOptions {
   headerBase64?: string;
 }
 
-// Reusable function to build the daily sheet Excel workbook buffer
-async function buildDailySheetWorkbook(options: DailySheetGenOptions = {}) {
+interface PreparedDailySheetData {
+  dateInfo: ReturnType<typeof getEgyptDateInfo>;
+  checkins: CheckIn[];
+  grouped: { [key: string]: CheckIn[] };
+  arabicWeekday: string;
+  englishWeekday: string;
+  formattedDate: string;
+  fullTitle: string;
+  totalCheckins: number;
+  departmentsCount: number;
+}
+
+// Shared data loader for both Excel (.xlsx) and JPEG (.jpg) daily roster generators
+async function prepareDailySheetData(options: DailySheetGenOptions = {}): Promise<PreparedDailySheetData> {
   const autoReset = options.autoReset !== false;
   const cutoff = options.cutoff || "18:30";
   const nextDay = options.nextDay === true;
@@ -3432,8 +3444,37 @@ async function buildDailySheetWorkbook(options: DailySheetGenOptions = {}) {
   }
 
   const arabicWeekday = options.dayParam || dateInfo.arabicWeekday;
+  const englishWeekday = dateInfo.englishWeekday;
   const formattedDate = dateInfo.formattedDate;
   const fullTitle = `${title} ${arabicWeekday} ${formattedDate}`;
+
+  // Group by specialty
+  const grouped: { [key: string]: CheckIn[] } = {};
+  checkins.forEach((c) => {
+    if (!grouped[c.department]) grouped[c.department] = [];
+    grouped[c.department].push(c);
+  });
+
+  return {
+    dateInfo,
+    checkins,
+    grouped,
+    arabicWeekday,
+    englishWeekday,
+    formattedDate,
+    fullTitle,
+    totalCheckins: checkins.length,
+    departmentsCount: Object.keys(grouped).length
+  };
+}
+
+// Reusable function to build the daily sheet Excel workbook buffer
+async function buildDailySheetWorkbook(
+  options: DailySheetGenOptions = {},
+  preloadedData?: PreparedDailySheetData
+) {
+  const prepared = preloadedData || (await prepareDailySheetData(options));
+  const { dateInfo, grouped, arabicWeekday, formattedDate, fullTitle, totalCheckins, departmentsCount } = prepared;
 
   await preloadCompiledAssets();
   const ExcelJS = await getExcelJS();
@@ -3497,13 +3538,6 @@ async function buildDailySheetWorkbook(options: DailySheetGenOptions = {}) {
     };
   });
 
-  // Group by specialty
-  const grouped: { [key: string]: CheckIn[] } = {};
-  checkins.forEach((c) => {
-    if (!grouped[c.department]) grouped[c.department] = [];
-    grouped[c.department].push(c);
-  });
-
   let currentRowNum = 8;
   Object.keys(grouped).forEach((dept) => {
     const sepRow = worksheet.getRow(currentRowNum);
@@ -3558,8 +3592,8 @@ async function buildDailySheetWorkbook(options: DailySheetGenOptions = {}) {
     dateInfo,
     arabicWeekday,
     formattedDate,
-    totalCheckins: checkins.length,
-    departmentsCount: Object.keys(grouped).length
+    totalCheckins,
+    departmentsCount
   };
 }
 
@@ -3605,7 +3639,50 @@ function parseAndNormalizeGroupIds(raw: string): string[] {
     .filter((id, idx, arr) => arr.indexOf(id) === idx);
 }
 
-// Helper function to dispatch daily sheet to WhatsApp via Green-API
+// Helper to upload a single buffer (JPEG or Excel) to Green-API sendFileByUpload
+async function uploadFileToGreenApi(params: {
+  url: string;
+  chatId: string;
+  buffer: Buffer;
+  fileName: string;
+  mimeType: string;
+  caption?: string;
+}): Promise<{ success: boolean; idMessage?: string | null; error?: string }> {
+  try {
+    const formData = new FormData();
+    formData.append("chatId", params.chatId);
+    formData.append("fileName", params.fileName);
+    if (params.caption) {
+      formData.append("caption", params.caption);
+    }
+
+    const fileBlob = new Blob([new Uint8Array(params.buffer)], {
+      type: params.mimeType
+    });
+    formData.append("file", fileBlob, params.fileName);
+
+    const response = await fetch(params.url, {
+      method: "POST",
+      body: formData
+    });
+
+    const responseData: any = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const errorDetails = typeof responseData === "object" ? JSON.stringify(responseData) : String(responseData);
+      return { success: false, error: `HTTP ${response.status}: ${errorDetails}` };
+    }
+
+    return {
+      success: true,
+      idMessage: responseData?.idMessage || null
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || String(err) };
+  }
+}
+
+// Helper function to dispatch daily roster (JPEG first + Excel .xlsx second) to WhatsApp via Green-API
 async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCaption?: string; headerBase64?: string } = {}) {
   const idInstance = process.env.GREEN_API_ID_INSTANCE?.trim();
   const apiTokenInstance = process.env.GREEN_API_API_TOKEN_INSTANCE?.trim();
@@ -3622,68 +3699,156 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
     throw new Error("No valid WhatsApp group IDs found in WHATSAPP_GROUP_ID.");
   }
 
-  const { buffer, fileName, arabicWeekday, formattedDate, totalCheckins, departmentsCount } =
-    await buildDailySheetWorkbook({ dateParam: options.targetDate, headerBase64: options.headerBase64 });
+  // Fetch roster data once and reuse for both JPEG and Excel
+  const prepared = await prepareDailySheetData({
+    dateParam: options.targetDate,
+    headerBase64: options.headerBase64
+  });
+  await preloadCompiledAssets();
 
-  // Clean, focused morning briefing message requested by user
+  const warnings: string[] = [];
+
+  // 1. Build JPEG image (isolated so failure still allows Excel delivery)
+  let jpegResult: { buffer: Buffer; fileName: string; width: number; height: number } | null = null;
+  try {
+    const { buildDailySheetJpeg } = await import("./src/services/dailySheetImageGenerator.js");
+    const isTodayDate = prepared.dateInfo.isoDate === getEgyptDateInfo().isoDate;
+    const groupedRows: Record<string, Array<{
+      id: string;
+      timestampDisplay: string;
+      doctorArabicName: string;
+      department: string;
+      shiftsDisplay: string;
+      mobileNumber: string;
+    }>> = {};
+
+    for (const dept of Object.keys(prepared.grouped)) {
+      groupedRows[dept] = prepared.grouped[dept].map((c) => ({
+        id: c.id,
+        timestampDisplay: formatTimestampForDisplay(c.timestamp),
+        doctorArabicName: c.doctorArabicName,
+        department: c.department,
+        shiftsDisplay: Array.isArray(c.shifts) ? c.shifts.join(" + ") : (c.shifts || ""),
+        mobileNumber: c.mobileNumber || "N/A"
+      }));
+    }
+
+    jpegResult = await buildDailySheetJpeg({
+      isoDate: prepared.dateInfo.isoDate,
+      arabicWeekday: prepared.arabicWeekday,
+      englishWeekday: prepared.englishWeekday,
+      formattedDate: prepared.formattedDate,
+      fullTitle: prepared.fullTitle,
+      grouped: groupedRows,
+      totalCheckins: prepared.totalCheckins,
+      departmentsCount: prepared.departmentsCount,
+      headerBase64: options.headerBase64 || (isTodayDate ? LATEST_RENDERED_HEADER_BASE64 || undefined : undefined),
+      headerBgBase64: getHeaderBgBase64(),
+      eliteLogoBase64: getEliteLogoBase64()
+    });
+  } catch (err: any) {
+    const msg = `JPEG generation failed (falling back to Excel only): ${err?.message || String(err)}`;
+    console.warn(`[WhatsApp Daily Sheet] ${msg}`, err);
+    warnings.push(msg);
+  }
+
+  // 2. Build Excel (.xlsx) workbook using the exact same prepared data
+  const excelResult = await buildDailySheetWorkbook(
+    { dateParam: options.targetDate, headerBase64: options.headerBase64 },
+    prepared
+  );
+
+  // Clean, focused morning briefing message
   const caption =
     options.customCaption ||
     `📋 كشف الأطباء اليومي\n` +
-    `📅 اليوم: ${arabicWeekday} (${formattedDate})\n` +
-    `👨‍⚕️ إجمالي الأطباء المسجلين: ${totalCheckins}`;
+    `📅 اليوم: ${prepared.arabicWeekday} (${prepared.formattedDate})\n` +
+    `👨‍⚕️ إجمالي الأطباء المسجلين: ${prepared.totalCheckins}`;
 
   const url = `https://api.green-api.com/waInstance${idInstance}/sendFileByUpload/${apiTokenInstance}`;
 
-  const dispatchResults: { targetChatId: string; success: boolean; idMessage?: string; error?: string }[] = [];
+  const dispatchResults: {
+    targetChatId: string;
+    success: boolean;
+    jpegSent: boolean;
+    excelSent: boolean;
+    idMessage?: string | null;
+    jpegIdMessage?: string | null;
+    excelIdMessage?: string | null;
+    error?: string;
+  }[] = [];
 
   for (const targetChatId of targetChatIds) {
-    try {
-      const formData = new FormData();
-      formData.append("chatId", targetChatId);
-      formData.append("fileName", fileName);
-      formData.append("caption", caption);
+    let jpegSent = false;
+    let jpegIdMessage: string | null = null;
+    let jpegError: string | undefined;
 
-      const fileBlob = new Blob([buffer], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    // Step A: Send JPEG first with morning briefing caption
+    if (jpegResult) {
+      const jpegUpload = await uploadFileToGreenApi({
+        url,
+        chatId: targetChatId,
+        buffer: jpegResult.buffer,
+        fileName: jpegResult.fileName,
+        mimeType: "image/jpeg",
+        caption
       });
-      formData.append("file", fileBlob, fileName);
-
-      const response = await fetch(url, {
-        method: "POST",
-        body: formData
-      });
-
-      const responseData: any = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        const errorDetails = typeof responseData === "object" ? JSON.stringify(responseData) : String(responseData);
-        console.error(`Green-API returned error for group ${targetChatId} (${response.status}): ${errorDetails}`);
-        dispatchResults.push({ targetChatId, success: false, error: errorDetails });
-      } else {
-        dispatchResults.push({
-          targetChatId,
-          success: true,
-          idMessage: responseData?.idMessage || null
-        });
+      jpegSent = jpegUpload.success;
+      jpegIdMessage = jpegUpload.idMessage ?? null;
+      if (!jpegUpload.success) {
+        jpegError = jpegUpload.error;
+        const msg = `Failed to send JPEG to group ${targetChatId}: ${jpegError}`;
+        console.warn(`[WhatsApp Daily Sheet] ${msg}`);
+        warnings.push(msg);
       }
-    } catch (err: any) {
-      console.error(`Failed to send daily sheet to group ${targetChatId}:`, err);
-      dispatchResults.push({ targetChatId, success: false, error: err?.message || String(err) });
     }
+
+    // Step B: Send Excel (.xlsx) second (carries caption only if JPEG was not sent)
+    const excelUpload = await uploadFileToGreenApi({
+      url,
+      chatId: targetChatId,
+      buffer: excelResult.buffer,
+      fileName: excelResult.fileName,
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      caption: jpegSent ? undefined : caption
+    });
+
+    const excelSent = excelUpload.success;
+    const excelIdMessage = excelUpload.idMessage ?? null;
+    if (!excelSent) {
+      console.error(`Failed to send Excel daily sheet to group ${targetChatId}: ${excelUpload.error}`);
+    }
+
+    dispatchResults.push({
+      targetChatId,
+      success: jpegSent || excelSent,
+      jpegSent,
+      excelSent,
+      idMessage: excelIdMessage || jpegIdMessage,
+      jpegIdMessage,
+      excelIdMessage,
+      error: [jpegError ? `JPEG: ${jpegError}` : null, !excelSent ? `Excel: ${excelUpload.error}` : null]
+        .filter(Boolean)
+        .join(" | ") || undefined
+    });
   }
 
-  const anySuccess = dispatchResults.some(r => r.success);
+  const anySuccess = dispatchResults.some((r) => r.success);
   if (!anySuccess && dispatchResults.length > 0) {
     throw new Error(`Failed to deliver to any WhatsApp group: ${JSON.stringify(dispatchResults)}`);
   }
 
   return {
     success: anySuccess,
-    fileName,
+    fileName: excelResult.fileName,
+    jpegFileName: jpegResult?.fileName || null,
+    jpegSent: dispatchResults.some((r) => r.jpegSent),
+    excelSent: dispatchResults.some((r) => r.excelSent),
     targetChatIds,
-    totalCheckins,
-    departmentsCount,
-    formattedDate,
+    totalCheckins: prepared.totalCheckins,
+    departmentsCount: prepared.departmentsCount,
+    formattedDate: prepared.formattedDate,
+    warnings: warnings.length > 0 ? warnings : undefined,
     results: dispatchResults
   };
 }
