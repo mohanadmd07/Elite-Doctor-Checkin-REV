@@ -3682,7 +3682,7 @@ async function uploadFileToGreenApi(params: {
   }
 }
 
-// Helper function to dispatch daily roster (JPEG first + Excel .xlsx second) to WhatsApp via Green-API
+// Helper function to dispatch daily roster JPEG (with automatic Excel .xlsx fallback on error) to WhatsApp via Green-API
 async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCaption?: string; headerBase64?: string } = {}) {
   const idInstance = process.env.GREEN_API_ID_INSTANCE?.trim();
   const apiTokenInstance = process.env.GREEN_API_API_TOKEN_INSTANCE?.trim();
@@ -3699,7 +3699,7 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
     throw new Error("No valid WhatsApp group IDs found in WHATSAPP_GROUP_ID.");
   }
 
-  // Fetch roster data once and reuse for both JPEG and Excel
+  // Fetch roster data once
   const prepared = await prepareDailySheetData({
     dateParam: options.targetDate,
     headerBase64: options.headerBase64
@@ -3708,11 +3708,10 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
 
   const warnings: string[] = [];
 
-  // 1. Build JPEG image (isolated so failure still allows Excel delivery)
+  // 1. Build JPEG image using consistent native server-side canvas header (isolated so failure can fall back to Excel)
   let jpegResult: { buffer: Buffer; fileName: string; width: number; height: number } | null = null;
   try {
     const { buildDailySheetJpeg } = await import("./src/services/dailySheetImageGenerator.js");
-    const isTodayDate = prepared.dateInfo.isoDate === getEgyptDateInfo().isoDate;
     const groupedRows: Record<string, Array<{
       id: string;
       timestampDisplay: string;
@@ -3742,21 +3741,26 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
       grouped: groupedRows,
       totalCheckins: prepared.totalCheckins,
       departmentsCount: prepared.departmentsCount,
-      headerBase64: options.headerBase64 || (isTodayDate ? LATEST_RENDERED_HEADER_BASE64 || undefined : undefined),
       headerBgBase64: getHeaderBgBase64(),
       eliteLogoBase64: getEliteLogoBase64()
     });
   } catch (err: any) {
-    const msg = `JPEG generation failed (falling back to Excel only): ${err?.message || String(err)}`;
+    const msg = `JPEG generation failed (falling back to Excel): ${err?.message || String(err)}`;
     console.warn(`[WhatsApp Daily Sheet] ${msg}`, err);
     warnings.push(msg);
   }
 
-  // 2. Build Excel (.xlsx) workbook using the exact same prepared data
-  const excelResult = await buildDailySheetWorkbook(
-    { dateParam: options.targetDate, headerBase64: options.headerBase64 },
-    prepared
-  );
+  // Lazy Excel fallback builder (only runs if JPEG generation or upload fails)
+  let cachedFallbackExcel: Awaited<ReturnType<typeof buildDailySheetWorkbook>> | null = null;
+  const getFallbackExcel = async () => {
+    if (!cachedFallbackExcel) {
+      cachedFallbackExcel = await buildDailySheetWorkbook(
+        { dateParam: options.targetDate, headerBase64: options.headerBase64 },
+        prepared
+      );
+    }
+    return cachedFallbackExcel;
+  };
 
   // Clean, focused morning briefing message
   const caption =
@@ -3770,20 +3774,20 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
   const dispatchResults: {
     targetChatId: string;
     success: boolean;
+    format: "jpeg" | "excel-fallback" | "none";
     jpegSent: boolean;
     excelSent: boolean;
     idMessage?: string | null;
-    jpegIdMessage?: string | null;
-    excelIdMessage?: string | null;
     error?: string;
   }[] = [];
 
   for (const targetChatId of targetChatIds) {
     let jpegSent = false;
-    let jpegIdMessage: string | null = null;
+    let excelSent = false;
+    let idMessage: string | null = null;
     let jpegError: string | undefined;
 
-    // Step A: Send JPEG first with morning briefing caption
+    // Primary path: Send JPEG only
     if (jpegResult) {
       const jpegUpload = await uploadFileToGreenApi({
         url,
@@ -3794,40 +3798,48 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
         caption
       });
       jpegSent = jpegUpload.success;
-      jpegIdMessage = jpegUpload.idMessage ?? null;
+      idMessage = jpegUpload.idMessage ?? null;
       if (!jpegUpload.success) {
         jpegError = jpegUpload.error;
-        const msg = `Failed to send JPEG to group ${targetChatId}: ${jpegError}`;
+        const msg = `Failed to send JPEG to group ${targetChatId} (falling back to Excel): ${jpegError}`;
         console.warn(`[WhatsApp Daily Sheet] ${msg}`);
         warnings.push(msg);
       }
     }
 
-    // Step B: Send Excel (.xlsx) second (carries caption only if JPEG was not sent)
-    const excelUpload = await uploadFileToGreenApi({
-      url,
-      chatId: targetChatId,
-      buffer: excelResult.buffer,
-      fileName: excelResult.fileName,
-      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      caption: jpegSent ? undefined : caption
-    });
-
-    const excelSent = excelUpload.success;
-    const excelIdMessage = excelUpload.idMessage ?? null;
-    if (!excelSent) {
-      console.error(`Failed to send Excel daily sheet to group ${targetChatId}: ${excelUpload.error}`);
+    // Fallback path: Send Excel (.xlsx) ONLY if JPEG was not delivered
+    let excelError: string | undefined;
+    if (!jpegSent) {
+      try {
+        const excelResult = await getFallbackExcel();
+        const excelUpload = await uploadFileToGreenApi({
+          url,
+          chatId: targetChatId,
+          buffer: excelResult.buffer,
+          fileName: excelResult.fileName,
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          caption
+        });
+        excelSent = excelUpload.success;
+        idMessage = excelUpload.idMessage ?? null;
+        if (!excelSent) {
+          excelError = excelUpload.error;
+          console.error(`Fallback Excel delivery also failed for group ${targetChatId}: ${excelError}`);
+        }
+      } catch (err: any) {
+        excelError = err?.message || String(err);
+        console.error(`Fallback Excel generation failed for group ${targetChatId}:`, err);
+      }
     }
 
     dispatchResults.push({
       targetChatId,
       success: jpegSent || excelSent,
+      format: jpegSent ? "jpeg" : excelSent ? "excel-fallback" : "none",
       jpegSent,
       excelSent,
-      idMessage: excelIdMessage || jpegIdMessage,
-      jpegIdMessage,
-      excelIdMessage,
-      error: [jpegError ? `JPEG: ${jpegError}` : null, !excelSent ? `Excel: ${excelUpload.error}` : null]
+      idMessage,
+      error: [jpegError ? `JPEG: ${jpegError}` : null, excelError ? `Excel fallback: ${excelError}` : null]
         .filter(Boolean)
         .join(" | ") || undefined
     });
@@ -3840,10 +3852,10 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
 
   return {
     success: anySuccess,
-    fileName: excelResult.fileName,
+    fileName: jpegResult?.fileName || cachedFallbackExcel?.fileName || `Physician_Checkins_${prepared.dateInfo.isoDate}.jpg`,
     jpegFileName: jpegResult?.fileName || null,
     jpegSent: dispatchResults.some((r) => r.jpegSent),
-    excelSent: dispatchResults.some((r) => r.excelSent),
+    excelFallbackUsed: dispatchResults.some((r) => r.excelSent),
     targetChatIds,
     totalCheckins: prepared.totalCheckins,
     departmentsCount: prepared.departmentsCount,

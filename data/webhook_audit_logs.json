@@ -1,8 +1,8 @@
 [
   {
-    "id": "log_1797209847972_olpc",
-    "timestamp": "2026-12-14T00:57:27.972Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210819199_binf",
+    "timestamp": "2026-12-14T01:13:39.199Z",
+    "displayTime": "3:13:39 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -16,9 +16,9 @@
     ]
   },
   {
-    "id": "log_1797209847845_sn33",
-    "timestamp": "2026-12-14T00:57:27.845Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210819091_fgz6",
+    "timestamp": "2026-12-14T01:13:39.091Z",
+    "displayTime": "3:13:39 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -32,9 +32,9 @@
     ]
   },
   {
-    "id": "log_1797209847717_80c1",
-    "timestamp": "2026-12-14T00:57:27.717Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818983_ietk",
+    "timestamp": "2026-12-14T01:13:38.983Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -46,9 +46,9 @@
     "matchedDoctors": []
   },
   {
-    "id": "log_1797209847715_uap6",
-    "timestamp": "2026-12-14T00:57:27.715Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818981_r0q7",
+    "timestamp": "2026-12-14T01:13:38.981Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -62,9 +62,9 @@
     ]
   },
   {
-    "id": "log_1797209847242_uoqq",
-    "timestamp": "2026-12-14T00:57:27.242Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818590_n35p",
+    "timestamp": "2026-12-14T01:13:38.590Z",
+    "displayTime": "3:13:38 AM",
     "source": "poll",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -78,9 +78,9 @@
     ]
   },
   {
-    "id": "log_1797209847225_y48t",
-    "timestamp": "2026-12-14T00:57:27.225Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818577_q5if",
+    "timestamp": "2026-12-14T01:13:38.577Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "quotaExceeded",
     "senderName": "",
@@ -90,9 +90,9 @@
     "reason": "Green-API quotaExceeded webhook received (active webhook chats: 120363041612395794@g.us, 201203886997-1605102717@g.us, 201000000001@c.us) — fetching source group messages via Journal API"
   },
   {
-    "id": "log_1797209847222_7s68",
-    "timestamp": "2026-12-14T00:57:27.222Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818576_jqr0",
+    "timestamp": "2026-12-14T01:13:38.576Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "999999999999@g.us",
     "senderName": "Random Group",
@@ -102,9 +102,9 @@
     "reason": "Ignored message from chat 999999999999@g.us (monitored: 120363345000178212@g.us)"
   },
   {
-    "id": "log_1797209847219_rn0z",
-    "timestamp": "2026-12-14T00:57:27.219Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818575_lwjr",
+    "timestamp": "2026-12-14T01:13:38.575Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Hospital Group",
@@ -118,9 +118,9 @@
     ]
   },
   {
-    "id": "log_1797209847215_ii5f",
-    "timestamp": "2026-12-14T00:57:27.214Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818574_igns",
+    "timestamp": "2026-12-14T01:13:38.574Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -134,9 +134,9 @@
     ]
   },
   {
-    "id": "log_1797209847212_1cgp",
-    "timestamp": "2026-12-14T00:57:27.212Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818565_lgns",
+    "timestamp": "2026-12-14T01:13:38.565Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -150,9 +150,9 @@
     ]
   },
   {
-    "id": "log_1797209847205_vhao",
-    "timestamp": "2026-12-14T00:57:27.205Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818558_u83w",
+    "timestamp": "2026-12-14T01:13:38.558Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -166,9 +166,9 @@
     ]
   },
   {
-    "id": "log_1797209847200_kt43",
-    "timestamp": "2026-12-14T00:57:27.200Z",
-    "displayTime": "2:57:27 AM",
+    "id": "log_1797210818553_yire",
+    "timestamp": "2026-12-14T01:13:38.553Z",
+    "displayTime": "3:13:38 AM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
