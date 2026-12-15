@@ -1,0 +1,34 @@
+{
+  "mcpServers": {
+    "elite-doctor-checkin-github": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_GITHUB_PAT_FOR_MOHANADMD07>"
+      }
+    },
+    "elite-doctor-checkin-supabase": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest"
+      ],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "<YOUR_SUPABASE_ACCESS_TOKEN_FOR_ELITE_DOCTOR_CHECKIN>"
+      }
+    },
+    "elite-doctor-checkin-vercel": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.vercel.com",
+        "--header",
+        "Authorization: Bearer <YOUR_VERCEL_TOKEN_FOR_ELITE_DOCTOR_CHECKIN>"
+      ]
+    }
+  }
+}
