@@ -1427,13 +1427,28 @@ export async function checkWhatsAppAutomationStatus(): Promise<{
 
   let senderStateInstance = "missing_credentials";
   if (hasSenderInstanceId && hasSenderToken) {
-    try {
-      const senderUrl = `https://api.green-api.com/waInstance${senderIdInstance}/getStateInstance/${senderApiTokenInstance}`;
-      const senderRes = await fetch(senderUrl);
-      const senderData: any = await senderRes.json().catch(() => ({}));
-      senderStateInstance = senderData?.stateInstance || "unknown";
-    } catch (err: any) {
-      senderStateInstance = `error: ${err?.message || "network error"}`;
+    if (senderIdInstance === idInstance && senderApiTokenInstance === apiTokenInstance) {
+      // Reuse already-fetched state to avoid hitting Green-API's 1 req/sec rate limit (HTTP 429) on the same instance
+      senderStateInstance = stateInstance;
+    } else {
+      try {
+        const senderUrl = `https://api.green-api.com/waInstance${senderIdInstance}/getStateInstance/${senderApiTokenInstance}`;
+        let senderRes = await fetch(senderUrl);
+        if (senderRes.status === 429 && !(process.env.NODE_ENV === "test" || Boolean(process.env.VITEST))) {
+          await new Promise(resolve => setTimeout(resolve, 1100));
+          senderRes = await fetch(senderUrl);
+        }
+        const senderData: any = await senderRes.json().catch(() => ({}));
+        if (senderData?.stateInstance) {
+          senderStateInstance = senderData.stateInstance;
+        } else if (!senderRes.ok) {
+          senderStateInstance = `http_${senderRes.status}`;
+        } else {
+          senderStateInstance = "unknown";
+        }
+      } catch (err: any) {
+        senderStateInstance = `error: ${err?.message || "network error"}`;
+      }
     }
   }
 

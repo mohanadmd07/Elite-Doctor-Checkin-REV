@@ -1,182 +1,26 @@
 [
   {
-    "id": "log_1797351635309_e3yq",
-    "timestamp": "2026-12-15T16:20:35.309Z",
-    "displayTime": "6:20:35 PM",
+    "id": "log_1797352559201_2bly",
+    "timestamp": "2026-12-15T16:35:59.201Z",
+    "displayTime": "6:35:59 PM",
     "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "incomingMessageReceived",
-    "textSnippet": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Night Ward Nurse\nDate: 11/1/2026, 12:30:00 AM\nLocation: Eli",
-    "handled": true,
-    "status": "failed",
-    "reason": "Green-API dispatch failed: {}",
-    "matchedDoctors": [
-      "Dr. Oct31 Night Surgeon"
-    ]
-  },
-  {
-    "id": "log_1797351635193_qj01",
-    "timestamp": "2026-12-15T16:20:35.193Z",
-    "displayTime": "6:20:35 PM",
-    "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "incomingMessageReceived",
-    "textSnippet": "Type: Request\nCategory: DoctorCall\nGroup: القلب والأوعية الدموية\nBy: Ward Nurse\nDate: 14/10/2026 10:00:00 AM\nLocation: E",
-    "handled": true,
-    "status": "failed",
-    "reason": "Green-API dispatch failed: {}",
-    "matchedDoctors": [
-      "Dr. Cardiologist OnDuty"
-    ]
-  },
-  {
-    "id": "log_1797351635077_n3ae",
-    "timestamp": "2026-12-15T16:20:35.077Z",
-    "displayTime": "6:20:35 PM",
-    "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "incomingMessageReceived",
-    "textSnippet": "Type: Request\nCategory: DoctorCall\nGroup: الباطنة العامة\nBy: Night Nurse\nDate: 14/10/2026 9:15:00 م\nLocation: Elite 2nd ",
-    "handled": true,
-    "status": "no_doctor_present",
-    "reason": "No doctor registered/checked-in today for Internal Medicine",
-    "matchedDoctors": []
-  },
-  {
-    "id": "log_1797351635075_s1e0",
-    "timestamp": "2026-12-15T16:20:35.075Z",
-    "displayTime": "6:20:35 PM",
-    "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "incomingMessageReceived",
-    "textSnippet": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Nurse Station\nDate: 14/10/2026 8:30:00 م\nLocation: Elite 3r",
-    "handled": true,
-    "status": "failed",
-    "reason": "Green-API dispatch failed: {}",
-    "matchedDoctors": [
-      "Dr. Night Surgeon"
-    ]
-  },
-  {
-    "id": "log_1797351634354_rovq",
-    "timestamp": "2026-12-15T16:20:34.353Z",
-    "displayTime": "6:20:34 PM",
-    "source": "poll",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "textMessage",
-    "textSnippet": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Ahmed Fathy\n\nDate: 15/10/2026 9:23:12 PM\n\nLocation: Elit",
-    "handled": true,
-    "status": "dispatched",
-    "reason": "Alert delivered to Dr. Recovered Surgeon",
-    "matchedDoctors": [
-      "Dr. Recovered Surgeon"
-    ]
-  },
-  {
-    "id": "log_1797351634340_dtn4",
-    "timestamp": "2026-12-15T16:20:34.340Z",
-    "displayTime": "6:20:34 PM",
-    "source": "webhook",
-    "senderChatId": "quotaExceeded",
+    "senderChatId": "120363000000@g.us",
     "senderName": "",
-    "typeWebhook": "quotaExceeded",
-    "textSnippet": "Monthly quota has been exceeded. Allowed chats: 120363041612395794@g.us",
+    "typeWebhook": "incomingMessageReceived",
+    "textSnippet": "Good morning everyone!",
     "handled": false,
-    "reason": "Green-API quotaExceeded webhook received (active webhook chats: 120363041612395794@g.us, 201203886997-1605102717@g.us, 201000000001@c.us) — fetching source group messages via Journal API"
+    "reason": "Message does not match DoctorCall category pattern"
   },
   {
-    "id": "log_1797351634338_s9db",
-    "timestamp": "2026-12-15T16:20:34.338Z",
-    "displayTime": "6:20:34 PM",
+    "id": "log_1797352559201_d3p9",
+    "timestamp": "2026-12-15T16:35:59.190Z",
+    "displayTime": "6:35:59 PM",
     "source": "webhook",
-    "senderChatId": "999999999999@g.us",
-    "senderName": "Random Group",
+    "senderChatId": "120363000000@g.us",
+    "senderName": "",
     "typeWebhook": "incomingMessageReceived",
-    "textSnippet": "Hello guys, anyone have lunch yet?",
+    "textSnippet": "",
     "handled": false,
-    "reason": "Ignored message from chat 999999999999@g.us (monitored: 120363345000178212@g.us)"
-  },
-  {
-    "id": "log_1797351634337_3exj",
-    "timestamp": "2026-12-15T16:20:34.337Z",
-    "displayTime": "6:20:34 PM",
-    "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Hospital Group",
-    "typeWebhook": "incomingMessageReceived",
-    "textSnippet": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الباطنة العامة\n\nBy: Nurse Station\n\nDate: 14/10/2026 11:00:00 AM\n\nLocation: E",
-    "handled": true,
-    "status": "failed",
-    "reason": "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured",
-    "matchedDoctors": [
-      "Dr. Internal Med"
-    ]
-  },
-  {
-    "id": "log_1797351634337_xg01",
-    "timestamp": "2026-12-15T16:20:34.337Z",
-    "displayTime": "6:20:34 PM",
-    "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "outgoingMessageReceived",
-    "textSnippet": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Head Nurse\n\nDate: 14/10/2026 10:00:00 AM\n\nLocation: Elit",
-    "handled": true,
-    "status": "failed",
-    "reason": "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured",
-    "matchedDoctors": [
-      "Dr. General Surgeon"
-    ]
-  },
-  {
-    "id": "log_1797351634335_i6c7",
-    "timestamp": "2026-12-15T16:20:34.335Z",
-    "displayTime": "6:20:34 PM",
-    "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "incomingMessageReceived",
-    "textSnippet": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Night Nurse\nDate: 15/10/2026 03:45:00 ص\nLocation: Elite 4th",
-    "handled": true,
-    "status": "failed",
-    "reason": "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured",
-    "matchedDoctors": [
-      "Dr. On-Duty Night Surgeon"
-    ]
-  },
-  {
-    "id": "log_1797351634332_25iw",
-    "timestamp": "2026-12-15T16:20:34.332Z",
-    "displayTime": "6:20:34 PM",
-    "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "incomingMessageReceived",
-    "textSnippet": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Nurse Fatima\n\nDate: 14‏/10‏/2026 9:23:12 م\n\nLocation: El",
-    "handled": true,
-    "status": "failed",
-    "reason": "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured",
-    "matchedDoctors": [
-      "Dr. Ahmed Mohamed"
-    ]
-  },
-  {
-    "id": "log_1797351634329_qtou",
-    "timestamp": "2026-12-15T16:20:34.329Z",
-    "displayTime": "6:20:34 PM",
-    "source": "webhook",
-    "senderChatId": "120363345000178212@g.us",
-    "senderName": "Elite Hospital",
-    "typeWebhook": "textMessage",
-    "textSnippet": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Ahmed Fathy Salama Elsayed\n\nDate: 14/10/2026 9:23:12 م\n\n",
-    "handled": true,
-    "status": "no_doctor_present",
-    "reason": "No doctor registered/checked-in today for General Surgery",
-    "matchedDoctors": []
+    "reason": "Ignored reaction emoji"
   }
 ]

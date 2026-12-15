@@ -873,6 +873,60 @@ describe('Green-API quotaExceeded Webhook Recovery & Journal API Polling', () =>
       global.fetch = origFetch;
     }
   });
+
+  it('reuses listener stateInstance in checkWhatsAppAutomationStatus when sender uses the same instance (avoids 429 unknown)', async () => {
+    const origId = process.env.GREEN_API_ID_INSTANCE;
+    const origToken = process.env.GREEN_API_API_TOKEN_INSTANCE;
+    const origSenderId = process.env.GREEN_API_SENDER_ID_INSTANCE;
+    const origSenderToken = process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE;
+    const origTarget = process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID;
+    const origFetch = global.fetch;
+
+    try {
+      process.env.GREEN_API_ID_INSTANCE = "7100000001";
+      process.env.GREEN_API_API_TOKEN_INSTANCE = "same_token_123";
+      process.env.GREEN_API_SENDER_ID_INSTANCE = "7100000001";
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = "same_token_123";
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = "120363041612395794@g.us";
+
+      let getStateCalls = 0;
+      global.fetch = vi.fn(async (url: any) => {
+        const urlStr = String(url);
+        if (urlStr.includes("/getStateInstance/")) {
+          getStateCalls++;
+          return { ok: true, status: 200, json: async () => ({ stateInstance: "authorized" }) } as any;
+        }
+        if (urlStr.includes("/getSettings/")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              webhookUrl: "https://elite-occu-gateway.pages.dev/api/whatsapp/vip-webhook",
+              incomingWebhook: "yes",
+              outgoingMessageWebhook: "yes",
+              incomingBlockWebhook: "yes"
+            })
+          } as any;
+        }
+        return { ok: true, status: 200, json: async () => ({}) } as any;
+      });
+
+      const { checkWhatsAppAutomationStatus } = await import("../doctorCallDispatcher.js");
+      const status = await checkWhatsAppAutomationStatus();
+
+      expect(getStateCalls).toBe(1);
+      expect(status.stateInstance).toBe("authorized");
+      expect(status.senderStateInstance).toBe("authorized");
+      expect(status.configured).toBe(true);
+    } finally {
+      process.env.GREEN_API_ID_INSTANCE = origId;
+      process.env.GREEN_API_API_TOKEN_INSTANCE = origToken;
+      process.env.GREEN_API_SENDER_ID_INSTANCE = origSenderId;
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = origSenderToken;
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = origTarget;
+      global.fetch = origFetch;
+    }
+  });
 });
 
 describe('Shift Boundaries & After 8 PM Night Shift Doctor Call Rule', () => {
