@@ -189,16 +189,18 @@ Hospital shift rosters reset daily at 08:00 AM.
 Green-API acts as the WhatsApp REST bridge for both inbound calls and outbound notifications.
 
 - **Required Credentials:**
-  - `GREEN_API_ID_INSTANCE`: Green-API Developer Instance ID.
-  - `GREEN_API_API_TOKEN_INSTANCE`: Green-API API Token.
-  - `WHATSAPP_GROUP_ID`: Destination group for the 8:00 AM Daily Sheet (`1203630xxxxxxxxxxx@g.us`).
-  - `WHATSAPP_CALLS_SOURCE_GROUP_ID`: Source group monitored for nursing station calls.
-  - `WHATSAPP_DOCTORS_TARGET_GROUP_ID`: Target group where on-duty doctors are paged and @mentioned.
+  - `GREEN_API_ID_INSTANCE`: Green-API Inbound Listener Instance ID (webhooks & journal polling only).
+  - `GREEN_API_API_TOKEN_INSTANCE`: Green-API Inbound Listener API Token.
+  - `GREEN_API_SENDER_ID_INSTANCE`: Green-API Dedicated Outbound Sender Instance ID (strictly used for all outgoing messages).
+  - `GREEN_API_SENDER_API_TOKEN_INSTANCE`: Green-API Dedicated Outbound Sender API Token.
+  - `WHATSAPP_CALLS_SOURCE_GROUP_ID`: Source group monitored for nursing station calls (via listener instance).
+  - `WHATSAPP_ELITE_BUZZ_GROUP_ID`: Target group for Daily Sheet + Prayer Notifications (`1203630xxxxxxxxxxx@g.us`).
+  - `WHATSAPP_DOCTOR_CALL_GROUP_ID`: Target group for Doctor Call Alerts + Daily Sheet + Prayer Notifications (`1203630xxxxxxxxxxx@g.us`).
 
 #### Feature A: Automated Daily Sheet Delivery
-1. **Trigger:** Triggered automatically at 05:00 UTC (8:00 AM Cairo) by Vercel Cron via `GET /api/cron/send-daily-sheet` (secured by `CRON_SECRET`), or manually via `POST /api/whatsapp/send-daily-sheet`.
-2. **Sheet Compilation:** `ExcelJS` compiles the `.xlsx` workbook in memory with embedded hospital logo, high-res header banner, auto-fitted columns, thin borders, and department separators.
-3. **Dispatch:** Dispatched to `WHATSAPP_GROUP_ID` using Green-API's `sendFileByUpload` endpoint with a morning summary caption.
+1. **Trigger:** Triggered automatically at 05:00 UTC (8:00 AM Cairo) by Vercel Cron / Supabase `pg_cron` via `GET /api/cron/send-daily-sheet` (secured by `CRON_SECRET`), or manually via `POST /api/whatsapp/send-daily-sheet`.
+2. **Sheet Compilation:** `ExcelJS` / `@napi-rs/canvas` compiles the daily sheet JPEG (with `.xlsx` fallback) with embedded hospital logo, high-res header banner, and department breakdowns.
+3. **Dispatch:** Dispatched to both `WHATSAPP_ELITE_BUZZ_GROUP_ID` and `WHATSAPP_DOCTOR_CALL_GROUP_ID` using the dedicated sender instance (`GREEN_API_SENDER_*`) via Green-API's `sendFileByUpload` endpoint.
 
 #### Feature B: Inpatient Doctor Call Paging Webhook
 1. **Webhook Endpoint:** `POST /api/whatsapp/webhook`
@@ -401,11 +403,13 @@ public.doctor_calls (
 | `SUPABASE_URL` | **Yes** (Prod) | Supabase project URL (`https://xyz.supabase.co`). |
 | `SUPABASE_ANON_KEY` | **Yes** (Prod) | Supabase public anonymous API key. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | Supabase service role key (bypasses RLS). |
-| `GREEN_API_ID_INSTANCE` | **Yes** (WhatsApp) | Green-API Instance ID (`1101xxxxxx`). |
-| `GREEN_API_API_TOKEN_INSTANCE` | **Yes** (WhatsApp) | Green-API API Token (`d1f5e8xxxxxxxxxxxxxxxxxxxx`). |
-| `WHATSAPP_GROUP_ID` | **Yes** (Daily Sheet) | Group ID receiving the 8:00 AM daily Excel sheet (`1203630xxxxxxxxxxx@g.us`). |
+| `GREEN_API_ID_INSTANCE` | **Yes** (Inbound) | Green-API Inbound Listener Instance ID (`1101xxxxxx`). |
+| `GREEN_API_API_TOKEN_INSTANCE` | **Yes** (Inbound) | Green-API Inbound Listener API Token (`d1f5e8xxxxxxxxxxxxxxxxxxxx`). |
+| `GREEN_API_SENDER_ID_INSTANCE` | **Yes** (Outbound) | Green-API Dedicated Outbound Sender Instance ID (strict, no fallback). |
+| `GREEN_API_SENDER_API_TOKEN_INSTANCE` | **Yes** (Outbound) | Green-API Dedicated Outbound Sender API Token (strict, no fallback). |
 | `WHATSAPP_CALLS_SOURCE_GROUP_ID` | **Yes** (Calls) | Source group monitored for nurse call messages. |
-| `WHATSAPP_DOCTORS_TARGET_GROUP_ID`| **Yes** (Calls) | Target group where on-duty doctors are alerted and tagged. |
+| `WHATSAPP_ELITE_BUZZ_GROUP_ID` | **Yes** (Outbound) | Elite Buzz group receiving Daily Sheet & Prayer Notifications (`1203630xxxxxxxxxxx@g.us`). |
+| `WHATSAPP_DOCTOR_CALL_GROUP_ID` | **Yes** (Outbound) | Doctor Call group receiving Doctor Call alerts, Daily Sheet & Prayer Notifications. |
 | `CRON_SECRET` | Optional | Bearer token to protect `/api/cron/send-daily-sheet` on Vercel. |
 
 ---

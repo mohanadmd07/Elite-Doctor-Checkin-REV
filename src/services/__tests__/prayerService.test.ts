@@ -63,26 +63,36 @@ describe("Prayer Notification Service - Core Logic & Formatting", () => {
     expect(parseTimeToMinutes("23:59 (EEST)")).toBe(23 * 60 + 59);
   });
 
-  it("resolves and normalizes WhatsApp group IDs from WHATSAPP_GROUP_ID", () => {
-    const originalEnv = process.env.WHATSAPP_GROUP_ID;
+  it("resolves and normalizes WhatsApp group IDs strictly from WHATSAPP_ELITE_BUZZ_GROUP_ID and WHATSAPP_DOCTOR_CALL_GROUP_ID", () => {
+    const origBuzz = process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID;
+    const origDoctor = process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID;
+    const origLegacy = process.env.WHATSAPP_GROUP_ID;
+    const origSource = process.env.WHATSAPP_CALLS_SOURCE_GROUP_ID;
     try {
-      // Single group with @g.us
-      process.env.WHATSAPP_GROUP_ID = "120363011111111111@g.us";
-      expect(resolvePrayerWhatsAppGroupIds()).toEqual(["120363011111111111@g.us"]);
+      // Legacy WHATSAPP_GROUP_ID and inbound WHATSAPP_CALLS_SOURCE_GROUP_ID must be ignored
+      process.env.WHATSAPP_GROUP_ID = "120363099999999999@g.us";
+      process.env.WHATSAPP_CALLS_SOURCE_GROUP_ID = "120363088888888888@g.us";
+      delete process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID;
+      delete process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID;
+      expect(resolvePrayerWhatsAppGroupIds()).toEqual([]);
 
-      // Comma-separated groups, unnormalized
-      process.env.WHATSAPP_GROUP_ID = "120363011111111111, 120363022222222222@g.us, 120363033333333333";
+      // Both Elite Buzz and Doctor Call groups
+      process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID = "120363011111111111@g.us";
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = "120363022222222222";
       expect(resolvePrayerWhatsAppGroupIds()).toEqual([
         "120363011111111111@g.us",
         "120363022222222222@g.us",
-        "120363033333333333@g.us",
       ]);
 
-      // Deduplication test
-      process.env.WHATSAPP_GROUP_ID = "120363011111111111@g.us, 120363011111111111";
+      // Deduplication test when same group ID is listed in both or comma-separated
+      process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID = "120363011111111111@g.us, 120363011111111111";
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = "120363011111111111@g.us";
       expect(resolvePrayerWhatsAppGroupIds()).toEqual(["120363011111111111@g.us"]);
     } finally {
-      process.env.WHATSAPP_GROUP_ID = originalEnv;
+      process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID = origBuzz;
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = origDoctor;
+      process.env.WHATSAPP_GROUP_ID = origLegacy;
+      process.env.WHATSAPP_CALLS_SOURCE_GROUP_ID = origSource;
     }
   });
 
@@ -146,7 +156,8 @@ describe("Prayer Service - Fetch & Dispatch Integration with Mocks", () => {
   beforeEach(() => {
     process.env.PRAYER_NOTIFICATIONS_ENABLED = "true";
     process.env.CRON_SECRET = "test-secret-123";
-    process.env.WHATSAPP_GROUP_ID = "120363011111111111@g.us";
+    process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID = "120363011111111111@g.us";
+    delete process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID;
   });
 
   afterEach(() => {

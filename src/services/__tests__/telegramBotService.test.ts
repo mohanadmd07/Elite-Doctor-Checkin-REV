@@ -13,9 +13,9 @@ describe("Telegram Bot Service", () => {
   beforeEach(() => {
     clearTelegramDeduplicationCache();
     process.env.TELEGRAM_BOT_TOKEN = "test-tg-token";
-    process.env.GREEN_API_ID_INSTANCE = "1101000001";
-    process.env.GREEN_API_API_TOKEN_INSTANCE = "test-green-token";
-    process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID = "120363000000000000@g.us";
+    process.env.GREEN_API_SENDER_ID_INSTANCE = "1101000002";
+    process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = "test-green-sender-token";
+    process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = "120363000000000000@g.us";
     delete process.env.TELEGRAM_ALLOWED_CHAT_IDS;
   });
 

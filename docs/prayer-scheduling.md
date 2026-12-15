@@ -98,7 +98,7 @@ curl -i -X GET "https://<YOUR_PRODUCTION_DOMAIN>/api/prayer/status" \
 **Expected Response:**
 * `enabled`: `true`
 * `cairo_now`: current date and time in Cairo
-* `configured_groups_count`: 1 (or matching number of groups in `WHATSAPP_GROUP_ID`)
+* `configured_groups_count`: 2 (matching configured groups in `WHATSAPP_ELITE_BUZZ_GROUP_ID` and `WHATSAPP_DOCTOR_CALL_GROUP_ID`)
 * `today.times`: 5 records (Fajr, Dhuhr, Asr, Maghrib, Isha)
 
 ### 3. Send Test Notification

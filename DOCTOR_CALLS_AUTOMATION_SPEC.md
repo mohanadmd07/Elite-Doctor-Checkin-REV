@@ -89,15 +89,17 @@ All calls are logged in Supabase (`doctor_calls`) with local JSON fallback and m
 ## 6. Environment Variables Required
 
 ```env
+# Inbound Listener Green-API credentials (webhooks & journal polling ONLY)
+GREEN_API_ID_INSTANCE=""
+GREEN_API_API_TOKEN_INSTANCE=""
 # Source WhatsApp group being monitored for calls
 WHATSAPP_CALLS_SOURCE_GROUP_ID="1203630xxxxxxxxxxx@g.us"
 
+# Dedicated Outbound Sender Green-API credentials (STRICT: required for sending alerts)
+GREEN_API_SENDER_ID_INSTANCE=""
+GREEN_API_SENDER_API_TOKEN_INSTANCE=""
 # Target WhatsApp group where doctors are mentioned/alerted
-WHATSAPP_DOCTORS_TARGET_GROUP_ID="1203630xxxxxxxxxxx@g.us"
-
-# Green-API credentials
-GREEN_API_ID_INSTANCE=""
-GREEN_API_API_TOKEN_INSTANCE=""
+WHATSAPP_DOCTOR_CALL_GROUP_ID="1203630xxxxxxxxxxx@g.us"
 ```
 
 ---

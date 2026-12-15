@@ -52,10 +52,13 @@ It is 100% free, runs serverlessly on Vercel via Vercel Cron, and integrates wit
 Add the following environment variables to `.env` locally and in **Vercel Project Settings > Environment Variables**:
 
 ```env
-# Green-API WhatsApp Credentials
-GREEN_API_ID_INSTANCE="1101xxxxxx"
-GREEN_API_API_TOKEN_INSTANCE="d1f5e8xxxxxxxxxxxxxxxxxxxx"
-WHATSAPP_GROUP_ID="1203630xxxxxxxxxxx@g.us"
+# Dedicated Outbound Sender Green-API Credentials (STRICT: used for all outgoing messages)
+GREEN_API_SENDER_ID_INSTANCE="1101xxxxxx"
+GREEN_API_SENDER_API_TOKEN_INSTANCE="d1f5e8xxxxxxxxxxxxxxxxxxxx"
+
+# Outbound Target Groups (Daily Sheet is dispatched to both)
+WHATSAPP_ELITE_BUZZ_GROUP_ID="1203630xxxxxxxxxxx@g.us"
+WHATSAPP_DOCTOR_CALL_GROUP_ID="1203630yyyyyyyyyyy@g.us"
 
 # Vercel Cron Security Token
 CRON_SECRET="your-secure-random-token-here"

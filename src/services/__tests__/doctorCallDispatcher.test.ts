@@ -723,8 +723,10 @@ describe('Green-API quotaExceeded Webhook Recovery & Journal API Polling', () =>
   it('recovers and dispatches source group DoctorCall via lastIncomingMessages (including delayed journal indexing) and includes Patient Name and MRN', async () => {
     const origId = process.env.GREEN_API_ID_INSTANCE;
     const origToken = process.env.GREEN_API_API_TOKEN_INSTANCE;
+    const origSenderId = process.env.GREEN_API_SENDER_ID_INSTANCE;
+    const origSenderToken = process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE;
     const origSource = process.env.WHATSAPP_CALLS_SOURCE_GROUP_ID;
-    const origTarget = process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID;
+    const origTarget = process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID;
     const origFetch = global.fetch;
 
     const uniqueMsgId = `3EB0_QUOTA_RECOVERY_${Date.now()}`;
@@ -732,16 +734,21 @@ describe('Green-API quotaExceeded Webhook Recovery & Journal API Polling', () =>
     const uniqueMrn = "0000263656";
     let journalCallCount = 0;
     let sentWhatsAppPayload: any = null;
+    let sentWhatsAppUrl = "";
+    let journalFetchUrl = "";
 
     try {
       process.env.GREEN_API_ID_INSTANCE = "7100000001";
       process.env.GREEN_API_API_TOKEN_INSTANCE = "test_token_123";
+      process.env.GREEN_API_SENDER_ID_INSTANCE = "7200000002";
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = "test_sender_token_456";
       process.env.WHATSAPP_CALLS_SOURCE_GROUP_ID = "120363345000178212@g.us";
-      process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID = "120363041612395794@g.us";
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = "120363041612395794@g.us";
 
       global.fetch = vi.fn(async (url: any, init?: any) => {
         const urlStr = String(url);
         if (urlStr.includes("/lastIncomingMessages/")) {
+          journalFetchUrl = urlStr;
           journalCallCount++;
           // Simulate Green-API journal indexing delay: empty on attempt 1, populated on attempt 2
           if (journalCallCount === 1) {
@@ -768,6 +775,7 @@ describe('Green-API quotaExceeded Webhook Recovery & Journal API Polling', () =>
           return { ok: true, json: async () => [] } as any;
         }
         if (urlStr.includes("/sendMessage/")) {
+          sentWhatsAppUrl = urlStr;
           sentWhatsAppPayload = init?.body ? JSON.parse(init.body) : null;
           return { ok: true, json: async () => ({ idMessage: "sent_alert_123" }) } as any;
         }
@@ -802,12 +810,16 @@ describe('Green-API quotaExceeded Webhook Recovery & Journal API Polling', () =>
 
       expect(res.handled).toBe(true);
       expect(journalCallCount).toBeGreaterThanOrEqual(2);
+      // Inbound polling MUST use listener instance; outbound sendMessage MUST use dedicated sender instance
+      expect(journalFetchUrl).toContain("/waInstance7100000001/lastIncomingMessages/test_token_123");
+      expect(sentWhatsAppUrl).toContain("/waInstance7200000002/sendMessage/test_sender_token_456");
       expect(res.callRecord?.id).toBe(`call_msg_${uniqueMsgId}`);
       expect(res.callRecord?.room).toBe("409");
       expect(res.callRecord?.department).toBe("General Surgery");
       expect(res.callRecord?.patientName).toBe(uniquePatient);
       expect(res.callRecord?.patientBarcode).toBe(uniqueMrn);
       expect(res.callRecord?.status).toBe("dispatched");
+      expect(sentWhatsAppPayload?.chatId).toBe("120363041612395794@g.us");
       expect(sentWhatsAppPayload?.message).toContain(`👤 *Patient:* ${uniquePatient}`);
       expect(sentWhatsAppPayload?.message).toContain(`🆔 *MRN:* ${uniqueMrn}`);
 
@@ -820,8 +832,44 @@ describe('Green-API quotaExceeded Webhook Recovery & Journal API Polling', () =>
     } finally {
       process.env.GREEN_API_ID_INSTANCE = origId;
       process.env.GREEN_API_API_TOKEN_INSTANCE = origToken;
+      process.env.GREEN_API_SENDER_ID_INSTANCE = origSenderId;
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = origSenderToken;
       process.env.WHATSAPP_CALLS_SOURCE_GROUP_ID = origSource;
-      process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID = origTarget;
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = origTarget;
+      global.fetch = origFetch;
+    }
+  });
+
+  it('strictly refuses outbound send when dedicated sender credentials are missing (never falls back to listener instance)', async () => {
+    const origId = process.env.GREEN_API_ID_INSTANCE;
+    const origToken = process.env.GREEN_API_API_TOKEN_INSTANCE;
+    const origSenderId = process.env.GREEN_API_SENDER_ID_INSTANCE;
+    const origSenderToken = process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE;
+    const origFetch = global.fetch;
+
+    try {
+      process.env.GREEN_API_ID_INSTANCE = "7100000001";
+      process.env.GREEN_API_API_TOKEN_INSTANCE = "listener_token_only";
+      delete process.env.GREEN_API_SENDER_ID_INSTANCE;
+      delete process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE;
+
+      const fetchSpy = vi.fn();
+      global.fetch = fetchSpy as any;
+
+      const { sendGreenApiTextMessage } = await import("../doctorCallDispatcher.js");
+      const res = await sendGreenApiTextMessage({
+        chatId: "120363041612395794@g.us",
+        message: "Test strict enforcement"
+      });
+
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("GREEN_API_SENDER_ID_INSTANCE");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      process.env.GREEN_API_ID_INSTANCE = origId;
+      process.env.GREEN_API_API_TOKEN_INSTANCE = origToken;
+      process.env.GREEN_API_SENDER_ID_INSTANCE = origSenderId;
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = origSenderToken;
       global.fetch = origFetch;
     }
   });

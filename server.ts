@@ -3691,21 +3691,42 @@ async function uploadFileToGreenApi(params: {
   }
 }
 
+// Helper function to resolve deduplicated Daily Sheet WhatsApp target groups (Elite Buzz + Doctor Call)
+function getDailySheetTargetGroupIds(): {
+  eliteBuzzGroups: string[];
+  doctorCallGroups: string[];
+  allGroups: string[];
+} {
+  const eliteBuzzGroups = parseAndNormalizeGroupIds(process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID?.trim() || "");
+  const doctorCallGroups = parseAndNormalizeGroupIds(process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID?.trim() || "");
+  const seen = new Set<string>();
+  const allGroups: string[] = [];
+  for (const id of [...eliteBuzzGroups, ...doctorCallGroups]) {
+    const key = id.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      allGroups.push(id);
+    }
+  }
+  return { eliteBuzzGroups, doctorCallGroups, allGroups };
+}
+
 // Helper function to dispatch daily roster JPEG (with automatic Excel .xlsx fallback on error) to WhatsApp via Green-API
 async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCaption?: string; headerBase64?: string } = {}) {
-  const idInstance = process.env.GREEN_API_ID_INSTANCE?.trim();
-  const apiTokenInstance = process.env.GREEN_API_API_TOKEN_INSTANCE?.trim();
-  const rawGroupId = process.env.WHATSAPP_GROUP_ID?.trim();
+  const idInstance = process.env.GREEN_API_SENDER_ID_INSTANCE?.trim();
+  const apiTokenInstance = process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE?.trim();
+  const { allGroups: targetChatIds } = getDailySheetTargetGroupIds();
 
-  if (!idInstance || !apiTokenInstance || !rawGroupId) {
+  if (!idInstance || !apiTokenInstance) {
     throw new Error(
-      "WhatsApp credentials incomplete. Please set GREEN_API_ID_INSTANCE, GREEN_API_API_TOKEN_INSTANCE, and WHATSAPP_GROUP_ID in environment variables."
+      "WhatsApp sender credentials incomplete. Please set GREEN_API_SENDER_ID_INSTANCE and GREEN_API_SENDER_API_TOKEN_INSTANCE in environment variables."
     );
   }
 
-  const targetChatIds = parseAndNormalizeGroupIds(rawGroupId);
   if (targetChatIds.length === 0) {
-    throw new Error("No valid WhatsApp group IDs found in WHATSAPP_GROUP_ID.");
+    throw new Error(
+      "No valid WhatsApp group IDs found. Please set WHATSAPP_ELITE_BUZZ_GROUP_ID and/or WHATSAPP_DOCTOR_CALL_GROUP_ID in environment variables."
+    );
   }
 
   // Fetch roster data once
@@ -3877,19 +3898,22 @@ async function sendDailySheetToWhatsApp(options: { targetDate?: string; customCa
 
 // WhatsApp configuration status check endpoint
 app.get(["/api/whatsapp/status", "/whatsapp/status"], async (req, res) => {
-  const hasInstanceId = Boolean(process.env.GREEN_API_ID_INSTANCE?.trim());
-  const hasToken = Boolean(process.env.GREEN_API_API_TOKEN_INSTANCE?.trim());
-  const rawGroupId = process.env.WHATSAPP_GROUP_ID?.trim() || "";
-  const groups = parseAndNormalizeGroupIds(rawGroupId);
-  const isConfigured = hasInstanceId && hasToken && groups.length > 0;
+  const hasSenderInstanceId = Boolean(process.env.GREEN_API_SENDER_ID_INSTANCE?.trim());
+  const hasSenderToken = Boolean(process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE?.trim());
+  const { eliteBuzzGroups, doctorCallGroups, allGroups: groups } = getDailySheetTargetGroupIds();
+  const isConfigured = hasSenderInstanceId && hasSenderToken && groups.length > 0;
   const lastCronRun = await getLastCronRun(getSupabase());
 
   res.json({
     configured: isConfigured,
-    hasInstanceId,
-    hasToken,
+    hasInstanceId: hasSenderInstanceId,
+    hasToken: hasSenderToken,
+    hasSenderInstanceId,
+    hasSenderToken,
     groupsCount: groups.length,
     groups,
+    eliteBuzzGroups,
+    doctorCallGroups,
     lastCronRun
   });
 });

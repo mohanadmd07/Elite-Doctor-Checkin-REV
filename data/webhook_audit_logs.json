@@ -1,8 +1,8 @@
 [
   {
-    "id": "log_1797250804829_1hbp",
-    "timestamp": "2026-12-14T12:20:04.829Z",
-    "displayTime": "2:20:04 PM",
+    "id": "log_1797351635309_e3yq",
+    "timestamp": "2026-12-15T16:20:35.309Z",
+    "displayTime": "6:20:35 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -16,9 +16,9 @@
     ]
   },
   {
-    "id": "log_1797250804710_3i6e",
-    "timestamp": "2026-12-14T12:20:04.710Z",
-    "displayTime": "2:20:04 PM",
+    "id": "log_1797351635193_qj01",
+    "timestamp": "2026-12-15T16:20:35.193Z",
+    "displayTime": "6:20:35 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -32,9 +32,9 @@
     ]
   },
   {
-    "id": "log_1797250804597_wpow",
-    "timestamp": "2026-12-14T12:20:04.597Z",
-    "displayTime": "2:20:04 PM",
+    "id": "log_1797351635077_n3ae",
+    "timestamp": "2026-12-15T16:20:35.077Z",
+    "displayTime": "6:20:35 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -46,9 +46,9 @@
     "matchedDoctors": []
   },
   {
-    "id": "log_1797250804596_qpvw",
-    "timestamp": "2026-12-14T12:20:04.596Z",
-    "displayTime": "2:20:04 PM",
+    "id": "log_1797351635075_s1e0",
+    "timestamp": "2026-12-15T16:20:35.075Z",
+    "displayTime": "6:20:35 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -62,9 +62,9 @@
     ]
   },
   {
-    "id": "log_1797250803882_3vab",
-    "timestamp": "2026-12-14T12:20:03.882Z",
-    "displayTime": "2:20:03 PM",
+    "id": "log_1797351634354_rovq",
+    "timestamp": "2026-12-15T16:20:34.353Z",
+    "displayTime": "6:20:34 PM",
     "source": "poll",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -78,9 +78,9 @@
     ]
   },
   {
-    "id": "log_1797250803867_z4zc",
-    "timestamp": "2026-12-14T12:20:03.867Z",
-    "displayTime": "2:20:03 PM",
+    "id": "log_1797351634340_dtn4",
+    "timestamp": "2026-12-15T16:20:34.340Z",
+    "displayTime": "6:20:34 PM",
     "source": "webhook",
     "senderChatId": "quotaExceeded",
     "senderName": "",
@@ -90,9 +90,9 @@
     "reason": "Green-API quotaExceeded webhook received (active webhook chats: 120363041612395794@g.us, 201203886997-1605102717@g.us, 201000000001@c.us) — fetching source group messages via Journal API"
   },
   {
-    "id": "log_1797250803865_ch0z",
-    "timestamp": "2026-12-14T12:20:03.865Z",
-    "displayTime": "2:20:03 PM",
+    "id": "log_1797351634338_s9db",
+    "timestamp": "2026-12-15T16:20:34.338Z",
+    "displayTime": "6:20:34 PM",
     "source": "webhook",
     "senderChatId": "999999999999@g.us",
     "senderName": "Random Group",
@@ -102,9 +102,9 @@
     "reason": "Ignored message from chat 999999999999@g.us (monitored: 120363345000178212@g.us)"
   },
   {
-    "id": "log_1797250803864_p1sk",
-    "timestamp": "2026-12-14T12:20:03.864Z",
-    "displayTime": "2:20:03 PM",
+    "id": "log_1797351634337_3exj",
+    "timestamp": "2026-12-15T16:20:34.337Z",
+    "displayTime": "6:20:34 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Hospital Group",
@@ -112,15 +112,15 @@
     "textSnippet": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الباطنة العامة\n\nBy: Nurse Station\n\nDate: 14/10/2026 11:00:00 AM\n\nLocation: E",
     "handled": true,
     "status": "failed",
-    "reason": "WHATSAPP_DOCTORS_TARGET_GROUP_ID not configured",
+    "reason": "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured",
     "matchedDoctors": [
       "Dr. Internal Med"
     ]
   },
   {
-    "id": "log_1797250803862_j50c",
-    "timestamp": "2026-12-14T12:20:03.862Z",
-    "displayTime": "2:20:03 PM",
+    "id": "log_1797351634337_xg01",
+    "timestamp": "2026-12-15T16:20:34.337Z",
+    "displayTime": "6:20:34 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -128,15 +128,15 @@
     "textSnippet": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Head Nurse\n\nDate: 14/10/2026 10:00:00 AM\n\nLocation: Elit",
     "handled": true,
     "status": "failed",
-    "reason": "WHATSAPP_DOCTORS_TARGET_GROUP_ID not configured",
+    "reason": "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured",
     "matchedDoctors": [
       "Dr. General Surgeon"
     ]
   },
   {
-    "id": "log_1797250803861_hkui",
-    "timestamp": "2026-12-14T12:20:03.861Z",
-    "displayTime": "2:20:03 PM",
+    "id": "log_1797351634335_i6c7",
+    "timestamp": "2026-12-15T16:20:34.335Z",
+    "displayTime": "6:20:34 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -144,15 +144,15 @@
     "textSnippet": "Type: Request\nCategory: DoctorCall\nGroup: الجراحة العامة\nBy: Night Nurse\nDate: 15/10/2026 03:45:00 ص\nLocation: Elite 4th",
     "handled": true,
     "status": "failed",
-    "reason": "WHATSAPP_DOCTORS_TARGET_GROUP_ID not configured",
+    "reason": "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured",
     "matchedDoctors": [
       "Dr. On-Duty Night Surgeon"
     ]
   },
   {
-    "id": "log_1797250803858_19gf",
-    "timestamp": "2026-12-14T12:20:03.858Z",
-    "displayTime": "2:20:03 PM",
+    "id": "log_1797351634332_25iw",
+    "timestamp": "2026-12-15T16:20:34.332Z",
+    "displayTime": "6:20:34 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",
@@ -160,15 +160,15 @@
     "textSnippet": "Type: Request\n\nCategory: DoctorCall\n\nGroup: الجراحة العامة\n\nBy: Nurse Fatima\n\nDate: 14‏/10‏/2026 9:23:12 م\n\nLocation: El",
     "handled": true,
     "status": "failed",
-    "reason": "WHATSAPP_DOCTORS_TARGET_GROUP_ID not configured",
+    "reason": "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured",
     "matchedDoctors": [
       "Dr. Ahmed Mohamed"
     ]
   },
   {
-    "id": "log_1797250803855_c5ru",
-    "timestamp": "2026-12-14T12:20:03.855Z",
-    "displayTime": "2:20:03 PM",
+    "id": "log_1797351634329_qtou",
+    "timestamp": "2026-12-15T16:20:34.329Z",
+    "displayTime": "6:20:34 PM",
     "source": "webhook",
     "senderChatId": "120363345000178212@g.us",
     "senderName": "Elite Hospital",

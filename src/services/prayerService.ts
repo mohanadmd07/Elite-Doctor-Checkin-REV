@@ -151,9 +151,8 @@ export function getAllConfiguredPrayerGroups(): PrayerGroupConfig[] {
     });
   };
 
-  processEnvVar(process.env.WHATSAPP_GROUP_ID, "Hospital Main Group", "WHATSAPP_GROUP_ID");
-  processEnvVar(process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID, "Doctors Target Group", "WHATSAPP_DOCTORS_TARGET_GROUP_ID");
-  processEnvVar(process.env.WHATSAPP_CALLS_SOURCE_GROUP_ID, "Nurse Calls Group", "WHATSAPP_CALLS_SOURCE_GROUP_ID");
+  processEnvVar(process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID, "Elite Buzz Group", "WHATSAPP_ELITE_BUZZ_GROUP_ID");
+  processEnvVar(process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID, "Doctor Call Group", "WHATSAPP_DOCTOR_CALL_GROUP_ID");
 
   return Array.from(map.values());
 }
@@ -201,6 +200,9 @@ export async function getSelectedPrayerGroups(): Promise<string[] | null> {
 
 /**
  * Resolves active groups for sending by intersecting configured groups with user selection.
+ * Safeguard: if a saved selection is non-empty (e.g. from legacy group IDs) and has zero
+ * overlap with the currently configured outbound groups, fall back to all configured groups
+ * so prayer notifications never silently drop to 0 recipients after an env var migration.
  */
 export async function getActivePrayerWhatsAppGroupIds(): Promise<string[]> {
   const allConfigured = getAllConfiguredPrayerGroups().map((g) => g.id);
@@ -210,7 +212,12 @@ export async function getActivePrayerWhatsAppGroupIds(): Promise<string[]> {
     return allConfigured;
   }
 
-  return allConfigured.filter((id) => selected.includes(id));
+  const matched = allConfigured.filter((id) => selected.includes(id));
+  if (matched.length === 0 && selected.length > 0 && allConfigured.length > 0) {
+    return allConfigured;
+  }
+
+  return matched;
 }
 
 /**

@@ -1168,15 +1168,61 @@ export async function getDoctorCallRecords(filter?: {
 // GREEN-API REST DISPATCH & SETTINGS
 // =========================================================================
 
+/**
+ * Strictly resolves the dedicated outbound Green-API sender instance credentials.
+ * Never falls back to the inbound listener credentials (GREEN_API_ID_INSTANCE / GREEN_API_API_TOKEN_INSTANCE).
+ */
+export function getGreenApiSenderCredentials(): {
+  idInstance: string;
+  apiTokenInstance: string;
+} {
+  return {
+    idInstance: process.env.GREEN_API_SENDER_ID_INSTANCE?.trim() || "",
+    apiTokenInstance: process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE?.trim() || ""
+  };
+}
+
+/**
+ * Strictly resolves the target WhatsApp group ID for Doctor Call alerts.
+ * Never falls back to legacy WHATSAPP_DOCTORS_TARGET_GROUP_ID or WHATSAPP_GROUP_ID.
+ */
+export function getDoctorCallTargetGroupId(): string {
+  return process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID?.trim() || "";
+}
+
+/**
+ * Returns all configured outbound target group IDs (Doctor Call + Elite Buzz)
+ * in normalized lowercase form for inbound webhook/journal loop prevention.
+ */
+export function getAllOutboundTargetGroupIds(): string[] {
+  const rawValues = [
+    process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID?.trim() || "",
+    process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID?.trim() || ""
+  ];
+  const ids = new Set<string>();
+  for (const raw of rawValues) {
+    if (!raw) continue;
+    for (const part of raw.split(/[,;\s]+/)) {
+      const cleaned = part.trim().toLowerCase().replace(/['"]/g, "");
+      if (!cleaned) continue;
+      ids.add(cleaned.includes("@") ? cleaned : `${cleaned}@g.us`);
+    }
+  }
+  return Array.from(ids);
+}
+
 export async function sendGreenApiTextMessage(params: {
   chatId: string;
   message: string;
 }): Promise<{ success: boolean; idMessage?: string; error?: string }> {
-  const idInstance = process.env.GREEN_API_ID_INSTANCE?.trim();
-  const apiTokenInstance = process.env.GREEN_API_API_TOKEN_INSTANCE?.trim();
+  const { idInstance, apiTokenInstance } = getGreenApiSenderCredentials();
 
   if (!idInstance || !apiTokenInstance) {
-    return { success: false, error: "Green-API instance credentials missing from environment variables." };
+    return {
+      success: false,
+      error:
+        "Green-API sender credentials missing from environment variables. Please set GREEN_API_SENDER_ID_INSTANCE and GREEN_API_SENDER_API_TOKEN_INSTANCE."
+    };
   }
 
   let targetChatId = (params.chatId || "").trim();
@@ -1302,6 +1348,9 @@ export async function checkWhatsAppAutomationStatus(): Promise<{
   configured: boolean;
   hasInstanceId: boolean;
   hasToken: boolean;
+  hasSenderInstanceId: boolean;
+  hasSenderToken: boolean;
+  senderStateInstance: string;
   sourceGroup: string;
   targetGroup: string;
   stateInstance: string;
@@ -1315,11 +1364,14 @@ export async function checkWhatsAppAutomationStatus(): Promise<{
 }> {
   const idInstance = process.env.GREEN_API_ID_INSTANCE?.trim() || "";
   const apiTokenInstance = process.env.GREEN_API_API_TOKEN_INSTANCE?.trim() || "";
+  const { idInstance: senderIdInstance, apiTokenInstance: senderApiTokenInstance } = getGreenApiSenderCredentials();
   const sourceGroup = process.env.WHATSAPP_CALLS_SOURCE_GROUP_ID?.trim() || "";
-  const targetGroup = process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID?.trim() || process.env.WHATSAPP_GROUP_ID?.trim() || "";
+  const targetGroup = getDoctorCallTargetGroupId();
 
   const hasInstanceId = Boolean(idInstance);
   const hasToken = Boolean(apiTokenInstance);
+  const hasSenderInstanceId = Boolean(senderIdInstance);
+  const hasSenderToken = Boolean(senderApiTokenInstance);
   const isPaused = isAutomationPaused();
 
   let supabaseTableStatus: "ready" | "missing_table" | "error" | "not_configured" = "not_configured";
@@ -1350,11 +1402,14 @@ export async function checkWhatsAppAutomationStatus(): Promise<{
       configured: false,
       hasInstanceId,
       hasToken,
+      hasSenderInstanceId,
+      hasSenderToken,
+      senderStateInstance: hasSenderInstanceId && hasSenderToken ? "unchecked" : "missing_credentials",
       sourceGroup,
       targetGroup,
       stateInstance: "missing_credentials",
       isPaused,
-      statusMessage: "Green-API instance ID or API token missing in environment variables.",
+      statusMessage: "Green-API listener instance ID or API token missing in environment variables.",
       supabaseTableStatus,
       supabaseErrorMessage
     };
@@ -1368,6 +1423,18 @@ export async function checkWhatsAppAutomationStatus(): Promise<{
     stateInstance = data?.stateInstance || "unknown";
   } catch (err: any) {
     stateInstance = `error: ${err?.message || "network error"}`;
+  }
+
+  let senderStateInstance = "missing_credentials";
+  if (hasSenderInstanceId && hasSenderToken) {
+    try {
+      const senderUrl = `https://api.green-api.com/waInstance${senderIdInstance}/getStateInstance/${senderApiTokenInstance}`;
+      const senderRes = await fetch(senderUrl);
+      const senderData: any = await senderRes.json().catch(() => ({}));
+      senderStateInstance = senderData?.stateInstance || "unknown";
+    } catch (err: any) {
+      senderStateInstance = `error: ${err?.message || "network error"}`;
+    }
   }
 
   let greenApiWebhookUrl: string | undefined;
@@ -1406,13 +1473,19 @@ export async function checkWhatsAppAutomationStatus(): Promise<{
     }
   }
 
-  const configured = isConnected && Boolean(targetGroup);
+  const isSenderConnected = senderStateInstance === "authorized";
+  const configured = isConnected && isSenderConnected && Boolean(targetGroup);
 
   let statusMessage = "";
   if (!isConnected) {
-    statusMessage = `WhatsApp is not connected (state: ${stateInstance}). Scan QR code in Green-API console.`;
+    statusMessage = `WhatsApp listener is not connected (state: ${stateInstance}). Scan QR code in Green-API console.`;
+  } else if (!hasSenderInstanceId || !hasSenderToken) {
+    statusMessage =
+      "WhatsApp listener is connected, but dedicated sender credentials (GREEN_API_SENDER_ID_INSTANCE / GREEN_API_SENDER_API_TOKEN_INSTANCE) are missing.";
+  } else if (!isSenderConnected) {
+    statusMessage = `WhatsApp sender instance is not connected (state: ${senderStateInstance}). Scan QR code for the sender instance in Green-API console.`;
   } else if (!targetGroup) {
-    statusMessage = "Target WhatsApp group ID is missing in environment variables.";
+    statusMessage = "Target WhatsApp group ID (WHATSAPP_DOCTOR_CALL_GROUP_ID) is missing in environment variables.";
   } else if (!greenApiWebhookUrl) {
     statusMessage = "WhatsApp is authorized, but Green-API Webhook URL is not set. Use 'Auto-Set Webhook' to activate.";
   } else if (incomingWebhookEnabled !== true) {
@@ -1420,13 +1493,16 @@ export async function checkWhatsAppAutomationStatus(): Promise<{
   } else if (supabaseTableStatus === "missing_table") {
     statusMessage = "WhatsApp is authorized, but Supabase table 'doctor_calls' is missing. Please create it using scripts/supabase-schema.sql.";
   } else {
-    statusMessage = `WhatsApp is connected & authorized (${stateInstance}) • Webhook active • Target Group Set.`;
+    statusMessage = `WhatsApp listener (${stateInstance}) & sender (${senderStateInstance}) authorized • Webhook active • Target Group Set.`;
   }
 
   return {
     configured,
     hasInstanceId,
     hasToken,
+    hasSenderInstanceId,
+    hasSenderToken,
+    senderStateInstance,
     sourceGroup,
     targetGroup,
     stateInstance,
@@ -1448,11 +1524,11 @@ export async function sendTestDoctorCallAlert(): Promise<{
   message: string;
   idMessage?: string;
 }> {
-  const targetGroupId = process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID?.trim() || process.env.WHATSAPP_GROUP_ID?.trim();
+  const targetGroupId = getDoctorCallTargetGroupId();
   if (!targetGroupId) {
     return {
       success: false,
-      message: "Target WhatsApp group ID (WHATSAPP_DOCTORS_TARGET_GROUP_ID or WHATSAPP_GROUP_ID) is not configured in environment variables."
+      message: "Target WhatsApp group ID (WHATSAPP_DOCTOR_CALL_GROUP_ID) is not configured in environment variables."
     };
   }
 
@@ -1671,13 +1747,15 @@ export async function processDoctorCallWebhook(params: {
     senderChatId
   ].filter(Boolean).map(s => String(s).trim().toLowerCase());
 
-  // Prevent infinite loops: Never process messages originating from the target doctors alerts group
-  const targetGroupId = (process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID?.trim() || process.env.WHATSAPP_GROUP_ID?.trim() || "").toLowerCase();
-  if (targetGroupId) {
-    const cleanTargetId = targetGroupId.replace(/@(g|c)\.us$/i, "");
+  // Prevent infinite loops: Never process messages originating from outbound target groups (Doctor Call / Elite Buzz)
+  const outboundTargetGroupIds = getAllOutboundTargetGroupIds();
+  if (outboundTargetGroupIds.length > 0) {
     const isFromTargetGroup = candidateChatIds.some(cid => {
       const cleanCid = cid.replace(/@(g|c)\.us$/i, "");
-      return cid === targetGroupId || cleanCid === cleanTargetId;
+      return outboundTargetGroupIds.some(targetId => {
+        const cleanTargetId = targetId.replace(/@(g|c)\.us$/i, "");
+        return cid === targetId || cleanCid === cleanTargetId;
+      });
     });
     if (isFromTargetGroup) {
       return { handled: false, reason: "Ignored message originating from the target doctors group" };
@@ -1842,11 +1920,11 @@ export async function processDoctorCallWebhook(params: {
     dispatchReason = `No doctor registered/checked-in today for ${parsed.canonicalDepartment}`;
   } else {
     // 6. Format alert and dispatch to target group
-    const targetGroupId = process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID?.trim() || process.env.WHATSAPP_GROUP_ID?.trim();
+    const targetGroupId = getDoctorCallTargetGroupId();
     if (!targetGroupId) {
-      console.error("[DoctorCall] Target WhatsApp group ID not configured in environment variables.");
+      console.error("[DoctorCall] Target WhatsApp group ID (WHATSAPP_DOCTOR_CALL_GROUP_ID) not configured in environment variables.");
       status = "failed";
-      dispatchReason = "WHATSAPP_DOCTORS_TARGET_GROUP_ID not configured";
+      dispatchReason = "WHATSAPP_DOCTOR_CALL_GROUP_ID not configured";
     } else {
       const alertText = formatDoctorCallAlert({
         doctors: matchingDoctors,
@@ -2070,12 +2148,7 @@ export async function pollGreenApiNotifications(params: {
     }
 
     if (journalMessagesMap.size > 0) {
-      const targetGroupId = (
-        process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID?.trim() ||
-        process.env.WHATSAPP_GROUP_ID?.trim() ||
-        ""
-      ).toLowerCase();
-      const cleanTargetId = targetGroupId.replace(/@(g|c)\.us$/i, "");
+      const outboundTargetGroupIds = getAllOutboundTargetGroupIds();
 
       // First pass: filter in memory by processedMessageIds, targetGroup exclusion, and DoctorCall format BEFORE touching Supabase!
       // This ensures non-DoctorCall chat messages and already-seen IDs trigger ZERO database queries.
@@ -2087,7 +2160,11 @@ export async function pollGreenApiNotifications(params: {
 
         const chatId = String(msg.chatId || msg.senderId || "").trim().toLowerCase();
         const cleanChatId = chatId.replace(/@(g|c)\.us$/i, "");
-        if (targetGroupId && (chatId === targetGroupId || cleanChatId === cleanTargetId)) {
+        const isFromOutboundTarget = outboundTargetGroupIds.some(targetId => {
+          const cleanTargetId = targetId.replace(/@(g|c)\.us$/i, "");
+          return chatId === targetId || cleanChatId === cleanTargetId;
+        });
+        if (isFromOutboundTarget) {
           markMessageIdProcessed(msgId);
           continue;
         }
@@ -2238,9 +2315,9 @@ export async function reDispatchDoctorCall(params: {
     };
   }
 
-  const targetGroupId = process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID?.trim() || process.env.WHATSAPP_GROUP_ID?.trim();
+  const targetGroupId = getDoctorCallTargetGroupId();
   if (!targetGroupId) {
-    return { success: false, message: "Target WhatsApp group ID is not configured in environment variables." };
+    return { success: false, message: "Target WhatsApp group ID (WHATSAPP_DOCTOR_CALL_GROUP_ID) is not configured in environment variables." };
   }
 
   const alertText = formatDoctorCallAlert({
@@ -2351,7 +2428,7 @@ export async function previewCustomDoctorCall(params: {
     finalMatching = finalMatching.filter(d => selectedSet.has(String(d.id).toLowerCase().trim()));
   }
 
-  const targetGroupId = process.env.WHATSAPP_DOCTORS_TARGET_GROUP_ID?.trim() || process.env.WHATSAPP_GROUP_ID?.trim() || "";
+  const targetGroupId = getDoctorCallTargetGroupId();
 
   // If user provided custom message text, use it; otherwise auto-format
   let formattedMessage = (payload.customMessage || "").trim();
@@ -2401,7 +2478,7 @@ export async function sendCustomDoctorCall(params: {
   if (!targetGroupId) {
     return {
       success: false,
-      message: "Target WhatsApp group ID is not configured in environment variables (WHATSAPP_DOCTORS_TARGET_GROUP_ID).",
+      message: "Target WhatsApp group ID is not configured in environment variables (WHATSAPP_DOCTOR_CALL_GROUP_ID).",
       error: "Target WhatsApp group ID missing"
     };
   }

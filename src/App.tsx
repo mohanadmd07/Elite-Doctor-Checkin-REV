@@ -415,6 +415,9 @@ export default function App() {
     configured: boolean;
     hasInstanceId: boolean;
     hasToken: boolean;
+    hasSenderInstanceId?: boolean;
+    hasSenderToken?: boolean;
+    senderStateInstance?: string;
     sourceGroup: string;
     targetGroup: string;
     stateInstance: string;
@@ -4976,9 +4979,9 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                         </div>
 
                         <div className="space-y-3 text-xs">
-                          {/* Connection state */}
+                          {/* Connection state (Listener) */}
                           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between">
-                            <span className="font-semibold text-slate-600">WhatsApp State:</span>
+                            <span className="font-semibold text-slate-600">Listener (Inbound):</span>
                             {automationStatus?.stateInstance === "authorized" ? (
                               <span className="px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 inline-flex items-center gap-1">
                                 <CheckCircle className="w-3 h-3 text-emerald-700" />
@@ -4988,6 +4991,22 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                               <span className="px-2.5 py-0.5 rounded-full font-bold bg-rose-100 text-rose-900 border border-rose-300 inline-flex items-center gap-1">
                                 <AlertCircle className="w-3 h-3 text-rose-700" />
                                 {automationStatus?.stateInstance || "Not Connected"}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Connection state (Dedicated Sender) */}
+                          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+                            <span className="font-semibold text-slate-600">Sender (Outbound):</span>
+                            {automationStatus?.senderStateInstance === "authorized" ? (
+                              <span className="px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 inline-flex items-center gap-1">
+                                <CheckCircle className="w-3 h-3 text-emerald-700" />
+                                Authorized & Ready
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-0.5 rounded-full font-bold bg-rose-100 text-rose-900 border border-rose-300 inline-flex items-center gap-1">
+                                <AlertCircle className="w-3 h-3 text-rose-700" />
+                                {automationStatus?.senderStateInstance || "Not Configured"}
                               </span>
                             )}
                           </div>
@@ -6108,9 +6127,8 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
                       {(prayerStatus?.available_groups && prayerStatus.available_groups.length > 0
                         ? prayerStatus.available_groups
                         : [
-                            { id: "Group 1", name: "Hospital WhatsApp Group #1", sourceEnv: "WHATSAPP_GROUP_ID" },
-                            { id: "Group 2", name: "Hospital WhatsApp Group #2", sourceEnv: "WHATSAPP_GROUP_ID" },
-                            { id: "Group 3", name: "Hospital WhatsApp Group #3", sourceEnv: "WHATSAPP_GROUP_ID" },
+                            { id: "Elite Buzz Group", name: "Elite Buzz Group", sourceEnv: "WHATSAPP_ELITE_BUZZ_GROUP_ID" },
+                            { id: "Doctor Call Group", name: "Doctor Call Group", sourceEnv: "WHATSAPP_DOCTOR_CALL_GROUP_ID" },
                           ]
                       ).map((group, idx) => {
                         const isSelected = (prayerStatus?.selected_groups ?? []).includes(group.id);
