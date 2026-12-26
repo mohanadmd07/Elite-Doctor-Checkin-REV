@@ -66,6 +66,10 @@ export interface DoctorCallRecord {
 const processedMessageIds = new Map<string, number>();
 const DEDUPLICATION_TTL_MS = 48 * 60 * 60 * 1000;
 
+// In-memory content-fingerprint deduplication cache (10-minute TTL to block identical re-posts with different idMessage)
+const recentCallFingerprints = new Map<string, number>();
+const CONTENT_DEDUPE_WINDOW_MS = 10 * 60 * 1000;
+
 export function hasProcessedMessageId(messageId: string): boolean {
   if (!messageId) return false;
   const now = Date.now();
@@ -89,6 +93,57 @@ export function isDuplicateMessage(messageId: string): boolean {
   }
   markMessageIdProcessed(messageId);
   return false;
+}
+
+export function buildDoctorCallFingerprint(params: {
+  callDate: string;
+  department: string;
+  room: string;
+  patientBarcode?: string;
+  patientName?: string;
+  notes?: string;
+  rawMessage?: string;
+}): string {
+  const norm = (val?: string) => {
+    const cleaned = cleanWhatsAppText(val || "").trim().toLowerCase().replace(/\s+/g, " ");
+    return cleaned === "n/a" ? "" : cleaned;
+  };
+  const datePart = norm(params.callDate);
+  const deptPart = norm(params.department);
+  const roomPart = norm(params.room);
+  const barcodePart = norm(params.patientBarcode);
+  const patientPart = norm(params.patientName);
+  const notesPart = norm(params.notes);
+
+  const hasIdentifyingPatientOrNotes = Boolean(barcodePart || patientPart || notesPart);
+  const fallbackRaw = hasIdentifyingPatientOrNotes ? "" : norm(params.rawMessage);
+
+  const canonical = [datePart, deptPart, roomPart, barcodePart, patientPart, notesPart, fallbackRaw].join("|");
+  return crypto.createHash("sha256").update(canonical).digest("hex").slice(0, 32);
+}
+
+export function hasRecentCallFingerprint(fingerprint: string): boolean {
+  if (!fingerprint) return false;
+  const now = Date.now();
+  for (const [fp, ts] of recentCallFingerprints.entries()) {
+    if (now - ts > CONTENT_DEDUPE_WINDOW_MS) {
+      recentCallFingerprints.delete(fp);
+    }
+  }
+  return recentCallFingerprints.has(fingerprint);
+}
+
+export function markCallFingerprintProcessed(fingerprint: string): void {
+  if (!fingerprint) return;
+  recentCallFingerprints.set(fingerprint, Date.now());
+}
+
+export function resetDoctorCallDedupeStateForTests(): void {
+  processedMessageIds.clear();
+  recentCallFingerprints.clear();
+  lastQuotaRecoveryMs = 0;
+  lastOpportunisticJournalPollMs = 0;
+  inFlightPollPromise = null;
 }
 
 // =========================================================================
@@ -1048,7 +1103,7 @@ export async function getDoctorCallRecordById(callId: string): Promise<DoctorCal
  */
 export async function checkPersistedCallIds(
   candidateCallIds: string[],
-  options?: { skipInMemoryCache?: boolean }
+  options?: { skipInMemoryCache?: boolean; throwOnError?: boolean }
 ): Promise<Set<string>> {
   const persisted = new Set<string>();
   if (!candidateCallIds || candidateCallIds.length === 0) return persisted;
@@ -1080,7 +1135,12 @@ export async function checkPersistedCallIds(
         .from("doctor_calls")
         .select("id")
         .in("id", remainingToQuery);
-      if (!error && Array.isArray(data)) {
+      if (error) {
+        console.warn("[DoctorCalls] Lightweight ID deduplication query error:", error.message);
+        if (options?.throwOnError) {
+          throw new Error(error.message);
+        }
+      } else if (Array.isArray(data)) {
         for (const row of data) {
           if (row && row.id) {
             persisted.add(row.id);
@@ -1092,10 +1152,128 @@ export async function checkPersistedCallIds(
       }
     } catch (err: any) {
       console.warn("[DoctorCalls] Lightweight ID deduplication query failed:", err.message);
+      if (options?.throwOnError) {
+        throw err;
+      }
     }
   }
 
   return persisted;
+}
+
+/**
+ * Checks whether an identical DoctorCall (same duty date, room, specialty, patient/MRN/notes)
+ * was already recorded within the last 10 minutes — blocks duplicate dispatches even when
+ * Green-API / Telegram assigns a different idMessage.
+ */
+async function checkRecentDuplicateCallContent(params: {
+  fingerprint: string;
+  callDate: string;
+  excludeCallId: string;
+}): Promise<{ isDuplicate: boolean; matchedCallId?: string; dbError?: string }> {
+  const { fingerprint, callDate, excludeCallId } = params;
+  if (!fingerprint) return { isDuplicate: false };
+
+  if (hasRecentCallFingerprint(fingerprint)) {
+    return { isDuplicate: true, matchedCallId: "in_memory_fingerprint" };
+  }
+
+  const supabase = getSupabase();
+  if (!supabase) {
+    return { isDuplicate: false };
+  }
+
+  try {
+    const cutoffIso = new Date(Date.now() - CONTENT_DEDUPE_WINDOW_MS).toISOString();
+    const { data, error } = await supabase
+      .from("doctor_calls")
+      .select("id, call_date, room, department, patient_barcode, patient_name, raw_message, status, created_at")
+      .eq("call_date", callDate)
+      .gte("created_at", cutoffIso)
+      .in("status", ["processing", "dispatched"])
+      .limit(25);
+
+    if (error) {
+      console.warn("[DoctorCalls] Recent content deduplication query error:", error.message);
+      return { isDuplicate: false, dbError: error.message };
+    }
+
+    if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!row || !row.id || row.id === excludeCallId) continue;
+        const parsedExisting = row.raw_message ? parseDoctorCallMessage(row.raw_message) : null;
+        const rowFp = buildDoctorCallFingerprint({
+          callDate: row.call_date || callDate,
+          department: row.department || parsedExisting?.canonicalDepartment || "",
+          room: row.room || parsedExisting?.room || "",
+          patientBarcode: row.patient_barcode || parsedExisting?.patientBarcode || "",
+          patientName: row.patient_name || parsedExisting?.patientName || "",
+          notes: parsedExisting?.notes || "",
+          rawMessage: row.raw_message || ""
+        });
+        if (rowFp === fingerprint) {
+          markCallFingerprintProcessed(fingerprint);
+          return { isDuplicate: true, matchedCallId: row.id };
+        }
+      }
+    }
+  } catch (err: any) {
+    console.warn("[DoctorCalls] Recent content deduplication query threw:", err?.message || err);
+    return { isDuplicate: false, dbError: err?.message || String(err) };
+  }
+
+  return { isDuplicate: false };
+}
+
+/**
+ * Atomically claims a DoctorCall primary key in Supabase via INSERT (not UPSERT) BEFORE sending
+ * any WhatsApp message. PostgreSQL's PRIMARY KEY constraint guarantees that across concurrent
+ * Vercel serverless instances, only one runner can win the claim; losers get code 23505 and abort.
+ */
+async function claimDoctorCallInDatabase(params: {
+  callId: string;
+  callDate: string;
+  createdAt: string;
+  parsed: ParsedDoctorCall;
+}): Promise<{ claimed: boolean; reason?: "already_claimed" | "db_error"; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    return { claimed: true };
+  }
+
+  try {
+    const { error } = await supabase.from("doctor_calls").insert({
+      id: params.callId,
+      call_date: params.callDate,
+      created_at: params.createdAt,
+      room: params.parsed.room,
+      department: params.parsed.canonicalDepartment,
+      raw_department: params.parsed.departmentRaw,
+      patient_name: params.parsed.patientName || "N/A",
+      patient_barcode: params.parsed.patientBarcode || "N/A",
+      admitting_physician: params.parsed.admittingPhysician || "N/A",
+      caller_name: params.parsed.callerName || "N/A",
+      dispatched_doctors: [],
+      status: "processing",
+      raw_message: params.parsed.rawMessage
+    });
+
+    if (error) {
+      const errCode = String((error as any).code || "");
+      const errMsg = String(error.message || "");
+      if (errCode === "23505" || /duplicate key|already exists/i.test(errMsg)) {
+        return { claimed: false, reason: "already_claimed" };
+      }
+      console.warn(`[DoctorCalls] Atomic claim INSERT failed for ${params.callId}:`, errMsg);
+      return { claimed: false, reason: "db_error", error: errMsg };
+    }
+
+    return { claimed: true };
+  } catch (err: any) {
+    const errMsg = err?.message || String(err);
+    console.warn(`[DoctorCalls] Atomic claim INSERT threw for ${params.callId}:`, errMsg);
+    return { claimed: false, reason: "db_error", error: errMsg };
+  }
 }
 
 export async function getDoctorCallRecords(filter?: {
@@ -1579,6 +1757,13 @@ export async function sendTestDoctorCallAlert(): Promise<{
 // =========================================================================
 
 let lastOpportunisticJournalPollMs = 0;
+let lastQuotaRecoveryMs = 0;
+const QUOTA_RECOVERY_COOLDOWN_MS = 5000;
+let inFlightPollPromise: Promise<{
+  polledCount: number;
+  handledCount: number;
+  results: any[];
+}> | null = null;
 
 /**
  * Piggybacks a throttled Green-API Journal API check onto any incoming webhook heartbeat or API request
@@ -1681,6 +1866,15 @@ export async function processDoctorCallWebhook(params: {
 
     if (source === "webhook") {
       const isTestEnv = Boolean(process.env.VITEST || process.env.NODE_ENV === "test");
+      const nowMs = Date.now();
+      if (!isTestEnv && nowMs - lastQuotaRecoveryMs < QUOTA_RECOVERY_COOLDOWN_MS) {
+        return {
+          handled: false,
+          reason: `${quotaReason} (skipped: quota recovery cooldown active)`
+        };
+      }
+      lastQuotaRecoveryMs = nowMs;
+
       const retryDelaysMs = isTestEnv ? [0, 10] : [600, 1400];
 
       for (let attempt = 0; attempt < retryDelaysMs.length; attempt++) {
@@ -1845,17 +2039,104 @@ export async function processDoctorCallWebhook(params: {
     return { handled: false, reason: skipReason };
   }
 
-  // Persistent deduplication check against Supabase / stored records (prevents duplicate dispatch on serverless cold starts & journal polls)
-  // Queries ONLY the specific message ID (`call_msg_${idMessage}`) instead of downloading the entire doctor_calls table
-  if (idMessage && !idMessage.startsWith("sim_") && (source === "poll" || Boolean(getSupabase()))) {
-    try {
-      const deterministicId = `call_msg_${idMessage}`;
-      const persistedSet = await checkPersistedCallIds([deterministicId], { skipInMemoryCache: true });
-      if (persistedSet.has(deterministicId)) {
-        markMessageIdProcessed(idMessage);
-        return { handled: false, reason: "Duplicate message ID (already persisted in database)" };
+  // 3. Resolve active shift, call date (8:00 AM hospital shift cutoff), deterministic call ID, and content fingerprint
+  const now = new Date();
+  const callTime = resolveHospitalCallDate(parsed.callDate, now);
+  const activeShifts = getCairoActiveShifts(callTime);
+  const targetCallDate = resolveHospitalDutyDate(parsed.callDate, now);
+  const isSimulation = source === "simulation" || (Boolean(idMessage) && idMessage.startsWith("sim_"));
+  const callId =
+    idMessage && !idMessage.startsWith("sim_")
+      ? `call_msg_${idMessage}`
+      : `call_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+  const callFingerprint = buildDoctorCallFingerprint({
+    callDate: targetCallDate,
+    department: parsed.canonicalDepartment,
+    room: parsed.room,
+    patientBarcode: parsed.patientBarcode,
+    patientName: parsed.patientName,
+    notes: parsed.notes,
+    rawMessage: parsed.rawMessage
+  });
+
+  // Persistent & distributed deduplication BEFORE fetching check-ins or sending WhatsApp alerts:
+  // 1) Local-file dedupe when Supabase is not configured
+  // 2) 10-minute content-fingerprint dedupe (blocks duplicate calls even when idMessage differs or is missing)
+  // 3) Atomic PostgreSQL INSERT claim on primary key `id` (prevents concurrent Vercel instances from double-sending)
+  if (!isSimulation) {
+    if (!getSupabase() && idMessage && source === "poll") {
+      try {
+        const persistedSet = await checkPersistedCallIds([callId], { skipInMemoryCache: true });
+        if (persistedSet.has(callId)) {
+          markMessageIdProcessed(idMessage);
+          return { handled: false, reason: "Duplicate message ID (already persisted in local storage)" };
+        }
+      } catch (_) {}
+    }
+
+    const contentCheck = await checkRecentDuplicateCallContent({
+      fingerprint: callFingerprint,
+      callDate: targetCallDate,
+      excludeCallId: callId
+    });
+    if (contentCheck.isDuplicate) {
+      if (idMessage) markMessageIdProcessed(idMessage);
+      recordWebhookAuditLog({
+        source,
+        senderChatId,
+        senderName,
+        typeWebhook,
+        textSnippet,
+        handled: false,
+        reason: `Duplicate call content (matched ${contentCheck.matchedCallId} within 10m window)`
+      });
+      return {
+        handled: false,
+        reason: `Duplicate call content (already dispatched within 10 minutes: ${contentCheck.matchedCallId})`
+      };
+    }
+    if (contentCheck.dbError && source === "poll") {
+      // Fail closed on polling DB errors so transient Supabase blips never trigger duplicate dispatches;
+      // clear in-memory ID so the next 2-minute poll retries once Supabase recovers.
+      if (idMessage) processedMessageIds.delete(idMessage);
+      return {
+        handled: false,
+        reason: `Poll aborted (fail-closed): database error during content deduplication (${contentCheck.dbError})`
+      };
+    }
+
+    const claimRes = await claimDoctorCallInDatabase({
+      callId,
+      callDate: targetCallDate,
+      createdAt: now.toISOString(),
+      parsed
+    });
+    if (!claimRes.claimed) {
+      if (claimRes.reason === "already_claimed") {
+        if (idMessage) markMessageIdProcessed(idMessage);
+        markCallFingerprintProcessed(callFingerprint);
+        recordWebhookAuditLog({
+          source,
+          senderChatId,
+          senderName,
+          typeWebhook,
+          textSnippet,
+          handled: false,
+          reason: "Duplicate message ID (already claimed/persisted in database)"
+        });
+        return { handled: false, reason: "Duplicate message ID (already claimed/persisted in database)" };
       }
-    } catch (_) {}
+      if (source === "poll") {
+        // Fail closed on transient DB error during poll; allow retry on next sweep
+        if (idMessage) processedMessageIds.delete(idMessage);
+        return {
+          handled: false,
+          reason: `Poll aborted (fail-closed): database error while claiming call (${claimRes.error})`
+        };
+      }
+    }
+
+    markCallFingerprintProcessed(callFingerprint);
   }
 
   // If this IS a valid DoctorCall, NEVER DROP IT!
@@ -1865,13 +2146,6 @@ export async function processDoctorCallWebhook(params: {
       `[DoctorCall] ⚠️ Notice: Incoming message from chat "${senderChatId}" matched DoctorCall format, but chat ID is not explicitly listed in WHATSAPP_CALLS_SOURCE_GROUP_ID ("${monitoredGroupRaw}"). Proceeding with dispatch to prevent dropped hospital emergency call.`
     );
   }
-
-  // 3. Resolve active shift and call date in Cairo using 8:00 AM hospital shift cutoff
-  // Calls occurring between 00:00 and 07:59:59 AM belong to the previous day's roster
-  const now = new Date();
-  const callTime = resolveHospitalCallDate(parsed.callDate, now);
-  const activeShifts = getCairoActiveShifts(callTime);
-  const targetCallDate = resolveHospitalDutyDate(parsed.callDate, now);
 
   console.log(`[DoctorCall] Received call for Room ${parsed.room}, Dept: "${parsed.departmentRaw}" -> "${parsed.canonicalDepartment}". Resolved Duty Date: "${targetCallDate}". Active Cairo Shifts: [${activeShifts.join(", ")}]`);
 
@@ -1917,10 +2191,6 @@ export async function processDoctorCallWebhook(params: {
     }
   }
 
-  const callId =
-    idMessage && !idMessage.startsWith("sim_")
-      ? `call_msg_${idMessage}`
-      : `call_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
   let status: "dispatched" | "no_doctor_present" | "failed" | "paused" = "no_doctor_present";
   let dispatchReason = "";
 
@@ -2000,6 +2270,12 @@ export async function processDoctorCallWebhook(params: {
     rawMessage: parsed.rawMessage
   };
 
+  // If dispatch did not actually send (failed / no_doctor_present / paused), release the in-memory content fingerprint
+  // so a genuine re-call after a doctor checks in or after a transient send failure isn't suppressed.
+  if (status !== "dispatched") {
+    recentCallFingerprints.delete(callFingerprint);
+  }
+
   await saveDoctorCallRecord(record);
   return { handled: true, callRecord: record };
 }
@@ -2013,6 +2289,32 @@ const QUOTA_BLOCKED_HISTORY_GROUPS = new Set<string>();
  * Crucial failsafe when webhooks are blocked by Green-API's 3-chat developer plan 'quotaExceeded' limit.
  */
 export async function pollGreenApiNotifications(params: {
+  getActiveCheckins: (callDate?: string) => Promise<any[]>;
+  maxCount?: number;
+  skipQueueDrain?: boolean;
+  journalMinutes?: number;
+  incomingOnly?: boolean;
+}): Promise<{
+  polledCount: number;
+  handledCount: number;
+  results: any[];
+}> {
+  if (inFlightPollPromise) {
+    return inFlightPollPromise;
+  }
+
+  const runPromise = runPollGreenApiNotificationsInternal(params);
+  inFlightPollPromise = runPromise;
+  try {
+    return await runPromise;
+  } finally {
+    if (inFlightPollPromise === runPromise) {
+      inFlightPollPromise = null;
+    }
+  }
+}
+
+async function runPollGreenApiNotificationsInternal(params: {
   getActiveCheckins: (callDate?: string) => Promise<any[]>;
   maxCount?: number;
   skipQueueDrain?: boolean;
@@ -2206,11 +2508,21 @@ export async function pollGreenApiNotifications(params: {
         candidateMessages.push(msg);
       }
 
-      // Second pass: if there are candidate DoctorCall messages not yet in memory, check only their IDs against Supabase
+      // Second pass: if there are candidate DoctorCall messages not yet in memory, check only their IDs against Supabase.
+      // Fail closed if Supabase throws a transient error so we never re-dispatch the entire 15-min journal window.
       const newCallMessages: any[] = [];
       if (candidateMessages.length > 0) {
         const candidateIds = candidateMessages.map(m => `call_msg_${m.idMessage}`);
-        const existingIds = await checkPersistedCallIds(candidateIds);
+        let existingIds: Set<string>;
+        try {
+          existingIds = await checkPersistedCallIds(candidateIds, { throwOnError: true });
+        } catch (dedupeErr: any) {
+          console.warn(
+            "[Green-API Journal Poller] Aborting journal sweep (fail-closed) due to Supabase deduplication error:",
+            dedupeErr?.message || dedupeErr
+          );
+          return { polledCount: polled, handledCount: handled, results };
+        }
         for (const msg of candidateMessages) {
           if (existingIds.has(`call_msg_${msg.idMessage}`)) {
             markMessageIdProcessed(msg.idMessage);

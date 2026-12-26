@@ -16,8 +16,14 @@ import {
   resolveHospitalCallDate,
   disambiguateDateParts,
   repairCorruptedCallRecord,
-  runCorruptedCallDatesRepair
+  runCorruptedCallDatesRepair,
+  resetDoctorCallDedupeStateForTests
 } from '../doctorCallDispatcher';
+import * as supabaseModule from '../../db/supabase';
+
+beforeEach(() => {
+  resetDoctorCallDedupeStateForTests();
+});
 import { CANONICAL_SPECIALTIES, SPECIALTY_OPTIONS, EXCLUDED_DOCTOR_IDS, normalizeSpecialty } from '../../data/specialties';
 
 describe('Egyptian WhatsApp Phone Normalization', () => {
@@ -1375,6 +1381,359 @@ describe('Clinical Pathology Specialty Normalization & Options', () => {
   it('keeps placeholder lab IDs in EXCLUDED_DOCTOR_IDS', () => {
     expect(EXCLUDED_DOCTOR_IDS.has('462')).toBe(true);
     expect(EXCLUDED_DOCTOR_IDS.has('181123.10.47.09')).toBe(true);
+  });
+});
+
+describe('Duplicate Polling Prevention (Atomic Claim, Fail-Closed Poll, Content Fingerprint, Poll Mutex)', () => {
+  const realGicuCardioMsg = `Type: Request
+
+Category: DoctorCall
+
+Group: القلب والاوعية الدموية
+
+By: Telegram Admin
+
+Date: 12/26/2026, 12:37:51 PM
+
+Location: Elite 2nd Floor
+
+Sub.Location: GICU
+
+
+Patient Barcode: 0000280433
+Patient Name: الناجي علي عبدربه عمر
+Admitting Phys: 
+Bed: ICU Bed 12
+
+ايكو عاجل جداً arrested patient`;
+
+  const cardioCheckins = [
+    {
+      id: "doc_ahmed",
+      doctorName: "Ahmed Mamdouh Abdelmoniem Elmahlawy",
+      department: "Cardiology",
+      shifts: ["Morning shift", "Long shift", "24 shift"],
+      mobileNumber: "0155 9917554"
+    },
+    {
+      id: "doc_manar",
+      doctorName: "Manar Samir Abdel-Motaleb Hamed",
+      department: "Cardiology",
+      shifts: ["Morning shift", "Long shift", "24 shift"],
+      mobileNumber: "01029996457"
+    }
+  ];
+
+  it('prevents double dispatch when two serverless instances race on the same idMessage via atomic DB INSERT claim (23505)', async () => {
+    resetDoctorCallDedupeStateForTests();
+    const origSenderId = process.env.GREEN_API_SENDER_ID_INSTANCE;
+    const origSenderToken = process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE;
+    const origTarget = process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID;
+    const origFetch = global.fetch;
+
+    const dbRows = new Map<string, any>();
+    let sendMessageCount = 0;
+
+    const fakeSupabase: any = {
+      from: (table: string) => {
+        if (table !== "doctor_calls") throw new Error(`Unexpected table ${table}`);
+        return {
+          select: () => ({
+            in: async (_col: string, ids: string[]) => ({
+              data: ids.filter(id => dbRows.has(id)).map(id => ({ id })),
+              error: null
+            }),
+            eq: () => ({
+              gte: () => ({
+                in: () => ({
+                  limit: async () => ({
+                    data: Array.from(dbRows.values()).filter(r => r.status === "processing" || r.status === "dispatched"),
+                    error: null
+                  })
+                })
+              })
+            })
+          }),
+          insert: async (row: any) => {
+            if (dbRows.has(row.id)) {
+              return { error: { code: "23505", message: "duplicate key value violates unique constraint \"doctor_calls_pkey\"" } };
+            }
+            dbRows.set(row.id, { ...row });
+            return { error: null };
+          },
+          upsert: async (row: any) => {
+            dbRows.set(row.id, { ...row });
+            return { error: null };
+          }
+        };
+      }
+    };
+
+    const sbSpy = vi.spyOn(supabaseModule, "getSupabase").mockReturnValue(fakeSupabase);
+
+    try {
+      process.env.GREEN_API_SENDER_ID_INSTANCE = "7200000002";
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = "test_sender_token";
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = "120363041612395794@g.us";
+
+      global.fetch = vi.fn(async (url: any) => {
+        if (String(url).includes("/sendMessage/")) {
+          sendMessageCount++;
+          await new Promise(r => setTimeout(r, 30));
+          return { ok: true, json: async () => ({ idMessage: `sent_${sendMessageCount}` }) } as any;
+        }
+        return { ok: true, json: async () => ({}) } as any;
+      }) as any;
+
+      const msgId = `RACE_GICU_${Date.now()}`;
+      const rawPayload = {
+        typeWebhook: "incomingMessageReceived",
+        idMessage: msgId,
+        chatId: "120363345000178212@g.us",
+        textMessage: realGicuCardioMsg
+      };
+
+      // Simulate Instance A starting; then clear in-memory cache (simulating a second cold Vercel Lambda Instance B)
+      // while Instance A is mid-flight inside getActiveCheckins / sendMessage
+      let releaseCheckins!: () => void;
+      const checkinsGate = new Promise<void>(resolve => { releaseCheckins = resolve; });
+
+      const instanceAPromise = processDoctorCallWebhook({
+        rawBody: rawPayload,
+        source: "poll",
+        getActiveCheckins: async () => {
+          await checkinsGate;
+          return cardioCheckins;
+        }
+      });
+
+      // Wait briefly so Instance A has completed atomic INSERT claim and is awaiting checkinsGate
+      await new Promise(r => setTimeout(r, 15));
+
+      // Clear in-memory caches to simulate a completely separate Vercel serverless instance B
+      resetDoctorCallDedupeStateForTests();
+
+      const instanceBPromise = processDoctorCallWebhook({
+        rawBody: rawPayload,
+        source: "poll",
+        getActiveCheckins: async () => cardioCheckins
+      });
+
+      releaseCheckins();
+      const [resA, resB] = await Promise.all([instanceAPromise, instanceBPromise]);
+
+      expect(resA.handled).toBe(true);
+      expect(resA.callRecord?.status).toBe("dispatched");
+      expect(resB.handled).toBe(false);
+      expect(sendMessageCount).toBe(1);
+    } finally {
+      sbSpy.mockRestore();
+      process.env.GREEN_API_SENDER_ID_INSTANCE = origSenderId;
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = origSenderToken;
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = origTarget;
+      global.fetch = origFetch;
+      resetDoctorCallDedupeStateForTests();
+    }
+  });
+
+  it('fails closed when Supabase deduplication errors during polling (no duplicate send), then retries once DB recovers', async () => {
+    resetDoctorCallDedupeStateForTests();
+    const origId = process.env.GREEN_API_ID_INSTANCE;
+    const origToken = process.env.GREEN_API_API_TOKEN_INSTANCE;
+    const origSenderId = process.env.GREEN_API_SENDER_ID_INSTANCE;
+    const origSenderToken = process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE;
+    const origTarget = process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID;
+    const origFetch = global.fetch;
+
+    let dbHealthy = false;
+    let sendMessageCount = 0;
+    const dbRows = new Map<string, any>();
+
+    const fakeSupabase: any = {
+      from: () => ({
+        select: () => ({
+          in: async (_col: string, ids: string[]) => {
+            if (!dbHealthy) return { data: null, error: { message: "connection timeout" } };
+            return { data: ids.filter(id => dbRows.has(id)).map(id => ({ id })), error: null };
+          },
+          eq: () => ({
+            gte: () => ({
+              in: () => ({
+                limit: async () => {
+                  if (!dbHealthy) return { data: null, error: { message: "connection timeout" } };
+                  return {
+                    data: Array.from(dbRows.values()).filter(r => r.status === "processing" || r.status === "dispatched"),
+                    error: null
+                  };
+                }
+              })
+            })
+          })
+        }),
+        insert: async (row: any) => {
+          if (!dbHealthy) return { error: { message: "connection timeout" } };
+          if (dbRows.has(row.id)) return { error: { code: "23505", message: "duplicate key" } };
+          dbRows.set(row.id, { ...row });
+          return { error: null };
+        },
+        upsert: async (row: any) => {
+          dbRows.set(row.id, { ...row });
+          return { error: null };
+        }
+      })
+    };
+
+    const sbSpy = vi.spyOn(supabaseModule, "getSupabase").mockReturnValue(fakeSupabase);
+
+    try {
+      process.env.GREEN_API_ID_INSTANCE = "7100000001";
+      process.env.GREEN_API_API_TOKEN_INSTANCE = "test_token";
+      process.env.GREEN_API_SENDER_ID_INSTANCE = "7200000002";
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = "test_sender_token";
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = "120363041612395794@g.us";
+
+      const msgId = `FAILCLOSED_${Date.now()}`;
+      global.fetch = vi.fn(async (url: any) => {
+        const u = String(url);
+        if (u.includes("/lastIncomingMessages/")) {
+          return {
+            ok: true,
+            json: async () => [{
+              idMessage: msgId,
+              timestamp: Math.floor(Date.now() / 1000),
+              chatId: "120363345000178212@g.us",
+              textMessage: realGicuCardioMsg
+            }]
+          } as any;
+        }
+        if (u.includes("/sendMessage/")) {
+          sendMessageCount++;
+          return { ok: true, json: async () => ({ idMessage: `sent_${sendMessageCount}` }) } as any;
+        }
+        return { ok: true, json: async () => [] } as any;
+      }) as any;
+
+      // Sweep 1: Supabase is down -> must fail closed (0 messages sent)
+      const sweep1 = await pollGreenApiNotifications({
+        getActiveCheckins: async () => cardioCheckins,
+        skipQueueDrain: true,
+        incomingOnly: true
+      });
+      expect(sweep1.handledCount).toBe(0);
+      expect(sendMessageCount).toBe(0);
+
+      // Sweep 2: Supabase recovers -> dispatches cleanly once
+      dbHealthy = true;
+      const sweep2 = await pollGreenApiNotifications({
+        getActiveCheckins: async () => cardioCheckins,
+        skipQueueDrain: true,
+        incomingOnly: true
+      });
+      expect(sweep2.handledCount).toBe(1);
+      expect(sendMessageCount).toBe(1);
+    } finally {
+      sbSpy.mockRestore();
+      process.env.GREEN_API_ID_INSTANCE = origId;
+      process.env.GREEN_API_API_TOKEN_INSTANCE = origToken;
+      process.env.GREEN_API_SENDER_ID_INSTANCE = origSenderId;
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = origSenderToken;
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = origTarget;
+      global.fetch = origFetch;
+      resetDoctorCallDedupeStateForTests();
+    }
+  });
+
+  it('blocks identical DoctorCall content arriving with a different idMessage within 10 minutes', async () => {
+    resetDoctorCallDedupeStateForTests();
+    const origSenderId = process.env.GREEN_API_SENDER_ID_INSTANCE;
+    const origSenderToken = process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE;
+    const origTarget = process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID;
+    const origFetch = global.fetch;
+
+    let sendMessageCount = 0;
+
+    try {
+      process.env.GREEN_API_SENDER_ID_INSTANCE = "7200000002";
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = "test_sender_token";
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = "120363041612395794@g.us";
+
+      global.fetch = vi.fn(async (url: any) => {
+        if (String(url).includes("/sendMessage/")) {
+          sendMessageCount++;
+          return { ok: true, json: async () => ({ idMessage: `sent_${sendMessageCount}` }) } as any;
+        }
+        return { ok: true, json: async () => ({}) } as any;
+      }) as any;
+
+      const first = await processDoctorCallWebhook({
+        rawBody: {
+          typeWebhook: "incomingMessageReceived",
+          idMessage: `CONTENT_DUP_A_${Date.now()}`,
+          chatId: "120363345000178212@g.us",
+          textMessage: realGicuCardioMsg
+        },
+        source: "poll",
+        getActiveCheckins: async () => cardioCheckins
+      });
+
+      const second = await processDoctorCallWebhook({
+        rawBody: {
+          typeWebhook: "incomingMessageReceived",
+          idMessage: `CONTENT_DUP_B_${Date.now()}`,
+          chatId: "120363345000178212@g.us",
+          textMessage: realGicuCardioMsg
+        },
+        source: "poll",
+        getActiveCheckins: async () => cardioCheckins
+      });
+
+      expect(first.handled).toBe(true);
+      expect(second.handled).toBe(false);
+      expect(second.reason).toContain("Duplicate call content");
+      expect(sendMessageCount).toBe(1);
+    } finally {
+      process.env.GREEN_API_SENDER_ID_INSTANCE = origSenderId;
+      process.env.GREEN_API_SENDER_API_TOKEN_INSTANCE = origSenderToken;
+      process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID = origTarget;
+      global.fetch = origFetch;
+      resetDoctorCallDedupeStateForTests();
+    }
+  });
+
+  it('coalesces concurrent in-process pollGreenApiNotifications calls into a single Green-API fetch', async () => {
+    resetDoctorCallDedupeStateForTests();
+    const origId = process.env.GREEN_API_ID_INSTANCE;
+    const origToken = process.env.GREEN_API_API_TOKEN_INSTANCE;
+    const origFetch = global.fetch;
+
+    let incomingFetchCount = 0;
+
+    try {
+      process.env.GREEN_API_ID_INSTANCE = "7100000001";
+      process.env.GREEN_API_API_TOKEN_INSTANCE = "test_token";
+
+      global.fetch = vi.fn(async (url: any) => {
+        if (String(url).includes("/lastIncomingMessages/")) {
+          incomingFetchCount++;
+          await new Promise(r => setTimeout(r, 25));
+          return { ok: true, json: async () => [] } as any;
+        }
+        return { ok: true, json: async () => [] } as any;
+      }) as any;
+
+      await Promise.all([
+        pollGreenApiNotifications({ getActiveCheckins: async () => [], skipQueueDrain: true, incomingOnly: true }),
+        pollGreenApiNotifications({ getActiveCheckins: async () => [], skipQueueDrain: true, incomingOnly: true }),
+        pollGreenApiNotifications({ getActiveCheckins: async () => [], skipQueueDrain: true, incomingOnly: true })
+      ]);
+
+      expect(incomingFetchCount).toBe(1);
+    } finally {
+      process.env.GREEN_API_ID_INSTANCE = origId;
+      process.env.GREEN_API_API_TOKEN_INSTANCE = origToken;
+      global.fetch = origFetch;
+      resetDoctorCallDedupeStateForTests();
+    }
   });
 });
 
