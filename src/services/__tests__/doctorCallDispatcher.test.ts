@@ -18,6 +18,7 @@ import {
   repairCorruptedCallRecord,
   runCorruptedCallDatesRepair
 } from '../doctorCallDispatcher';
+import { CANONICAL_SPECIALTIES, SPECIALTY_OPTIONS, EXCLUDED_DOCTOR_IDS, normalizeSpecialty } from '../../data/specialties';
 
 describe('Egyptian WhatsApp Phone Normalization', () => {
   it('adds country code 20 to 11-digit local mobile numbers starting with 0', () => {
@@ -1322,6 +1323,58 @@ describe('Disambiguation of Dates & Month Boundary (Nov 1 / Oct 31 Transition)',
     expect(result.callRecord?.callDate).toBe('2026-10-31');
     expect(result.callRecord?.dispatchedDoctors).toHaveLength(1);
     expect(result.callRecord?.dispatchedDoctors[0].name).toBe('Dr. Oct31 Night Surgeon');
+  });
+});
+
+describe('Clinical Pathology Specialty Normalization & Options', () => {
+  it('includes Clinical Pathology in CANONICAL_SPECIALTIES and SPECIALTY_OPTIONS with bilingual labels', () => {
+    expect(CANONICAL_SPECIALTIES).toContain('Clinical Pathology');
+    const opt = SPECIALTY_OPTIONS.find((s) => s.value === 'Clinical Pathology');
+    expect(opt).toEqual({
+      value: 'Clinical Pathology',
+      labelEn: 'Clinical Pathology',
+      labelAr: 'الباثولوجيا الإكلينيكية والمعمل',
+    });
+  });
+
+  it('normalizes English and Arabic Clinical Pathology / Lab aliases cleanly', () => {
+    const aliases = [
+      'Clinical Pathology',
+      'clinical pathology',
+      'Pathology',
+      'Laboratory',
+      'Lab',
+      'CP',
+      'Clin Path',
+      'طبيب معمل',
+      'معمل',
+      'الباثولوجيا الإكلينيكية',
+      'باثولوجي',
+      'مختبر',
+      'تحاليل',
+    ];
+    for (const raw of aliases) {
+      expect(normalizeSpecialty(raw)).toEqual({
+        active: true,
+        department: 'Clinical Pathology',
+      });
+    }
+  });
+
+  it('does not falsely match unrelated words containing "lab" or "cp" substrings', () => {
+    expect(normalizeSpecialty('Collaborative Care')).toEqual({
+      active: false,
+      department: 'Collaborative Care',
+    });
+    expect(normalizeSpecialty('CPAP Clinic')).toEqual({
+      active: false,
+      department: 'CPAP Clinic',
+    });
+  });
+
+  it('keeps placeholder lab IDs in EXCLUDED_DOCTOR_IDS', () => {
+    expect(EXCLUDED_DOCTOR_IDS.has('462')).toBe(true);
+    expect(EXCLUDED_DOCTOR_IDS.has('181123.10.47.09')).toBe(true);
   });
 });
 

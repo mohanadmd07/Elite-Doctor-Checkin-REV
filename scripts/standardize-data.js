@@ -6,7 +6,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-import { normalizeSpecialty, CANONICAL_SPECIALTIES } from '../src/data/specialties.js';
+import { normalizeSpecialty, CANONICAL_SPECIALTIES, EXCLUDED_DOCTOR_IDS } from '../src/data/specialties.js';
 import { COMPILED_DOCTORS } from '../src/data/compiledDoctors.js';
 
 console.log('--- STANDARDIZING LOCAL DOCTOR DATASETS ---');
@@ -21,7 +21,8 @@ const counts = {};
 
 const standardizedDocs = rawDocs.map(doc => {
   const norm = normalizeSpecialty(doc.department);
-  if (norm.active) {
+  const isExcluded = EXCLUDED_DOCTOR_IDS.has(String(doc.id || '').trim());
+  if (norm.active && !isExcluded) {
     updatedActive++;
     counts[norm.department] = (counts[norm.department] || 0) + 1;
     return {

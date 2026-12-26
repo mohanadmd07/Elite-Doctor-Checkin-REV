@@ -320,5 +320,22 @@ describe("Telegram Bot Service", () => {
       expect(waBody.message).toContain("@201099998888");
       expect(waBody.message).toContain("01099998888");
     });
+
+    it("resolves Clinical Pathology shorthand aliases in Telegram call commands", () => {
+      const cases = [
+        { text: "call lab to ER", room: "ER", isOpd: false },
+        { text: "call cp to 305", room: "305", isOpd: false },
+        { text: "call clinical pathology to ICU", room: "ICU", isOpd: false },
+        { text: "call pathology to OPD", room: "OPD", isOpd: true },
+        { text: "call laboratory to 210", room: "210", isOpd: false },
+      ];
+      for (const c of cases) {
+        const parsed = parseTelegramCallCommand(c.text);
+        expect(parsed).not.toBeNull();
+        expect(parsed?.canonicalDepartment).toBe("Clinical Pathology");
+        expect(parsed?.room).toBe(c.room);
+        expect(parsed?.isOpd).toBe(c.isOpd);
+      }
+    });
   });
 });

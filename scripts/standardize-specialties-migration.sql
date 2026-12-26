@@ -347,7 +347,30 @@ WHERE department ILIKE '%home visit%'
    OR department ILIKE '%رعاية منزلية%'
    OR department IN ('Home Visit', 'Home Visits', 'Home Care');
 
--- Ensure all physicians in the 21 canonical specialties are marked active
+-- Clinical Pathology (Independent Specialty - Clinical Pathology & Laboratory Medicine)
+-- Excludes placeholder rows ('462' barcode, '181123.10.47.09' Lab Reservation)
+UPDATE public.doctors
+SET department = 'Clinical Pathology', is_active = true, updated_at = now()
+WHERE (
+  department ILIKE '%clinical pathology%'
+  OR department ILIKE '%patholog%'
+  OR department ILIKE '%laboratory%'
+  OR department ~* '\mlab\M'
+  OR department ~* '\mcp\M'
+  OR department ILIKE '%clin path%'
+  OR department ILIKE '%باثولوج%'
+  OR department ILIKE '%معمل%'
+  OR department ILIKE '%مختبر%'
+  OR department ILIKE '%تحاليل%'
+)
+AND id NOT IN ('462', '181123.10.47.09');
+
+-- Explicitly keep non-physician lab placeholder rows inactive
+UPDATE public.doctors
+SET department = 'Clinical Pathology', is_active = false, updated_at = now()
+WHERE id IN ('462', '181123.10.47.09');
+
+-- Ensure all physicians in the 22 canonical specialties are marked active
 UPDATE public.doctors
 SET is_active = true, updated_at = now()
 WHERE department IN (
@@ -371,8 +394,10 @@ WHERE department IN (
   'Anesthesiology & Pain Therapy',
   'Clinical Pharmacy',
   'OPD Coordinator',
-  'Home Care'
-);
+  'Home Care',
+  'Clinical Pathology'
+)
+AND id NOT IN ('462', '181123.10.47.09');
 
 -- ==============================================================================
 -- 4. SOFT-DEACTIVATE EXCLUDED & NON-INPATIENT PHYSICIANS
@@ -391,8 +416,6 @@ WHERE department ILIKE '%dental%'
    OR department ILIKE '%neurolog%'
    OR department ILIKE '%neuropsychiatr%'
    OR department ILIKE '%pediatric cardiology%'
-   OR department ILIKE '%laboratory%'
-   OR department ILIKE '%معمل%'
    OR department ILIKE '%nurse%'
    OR department ILIKE '%medical records%'
    OR department ILIKE '%speciality%'
@@ -412,7 +435,7 @@ UPDATE public.doctors
 SET is_active = false, updated_at = now()
 WHERE is_active IS NULL;
 
--- Any row not in canonical 21 is marked inactive
+-- Any row not in canonical 22 is marked inactive
 UPDATE public.doctors
 SET is_active = false, updated_at = now()
 WHERE department IS NULL
@@ -437,7 +460,8 @@ WHERE department IS NULL
     'Anesthesiology & Pain Therapy',
     'Clinical Pharmacy',
     'OPD Coordinator',
-    'Home Care'
+    'Home Care',
+    'Clinical Pathology'
   );
 
 -- Sync custom_doctors table if it exists
@@ -554,6 +578,19 @@ UPDATE public.monthly_checkins
 SET department = 'Home Care'
 WHERE department ILIKE '%home visit%' OR department ILIKE '%home care%' OR department IN ('Home Visit', 'Home Visits');
 
+-- Explicitly guarantee Clinical Pathology physicians are in Clinical Pathology across all attendance tables
+UPDATE public.checkins
+SET department = 'Clinical Pathology'
+WHERE department ILIKE '%laboratory%' OR department ILIKE '%patholog%' OR department ILIKE '%معمل%' OR department ILIKE '%مختبر%' OR department ILIKE '%تحاليل%' OR department ILIKE '%باثولوج%';
+
+UPDATE public.weekly_checkins
+SET department = 'Clinical Pathology'
+WHERE department ILIKE '%laboratory%' OR department ILIKE '%patholog%' OR department ILIKE '%معمل%' OR department ILIKE '%مختبر%' OR department ILIKE '%تحاليل%' OR department ILIKE '%باثولوج%';
+
+UPDATE public.monthly_checkins
+SET department = 'Clinical Pathology'
+WHERE department ILIKE '%laboratory%' OR department ILIKE '%patholog%' OR department ILIKE '%معمل%' OR department ILIKE '%مختبر%' OR department ILIKE '%تحاليل%' OR department ILIKE '%باثولوج%';
+
 -- ==============================================================================
 -- 6. CREATE INDEXES & CONSTRAINTS SAFELY
 -- ==============================================================================
@@ -605,7 +642,8 @@ CHECK (
     'Anesthesiology & Pain Therapy',
     'Clinical Pharmacy',
     'OPD Coordinator',
-    'Home Care'
+    'Home Care',
+    'Clinical Pathology'
   )
 );
 

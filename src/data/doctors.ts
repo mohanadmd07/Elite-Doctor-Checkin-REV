@@ -300,7 +300,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "66",
     "name": "Amin abdelrazek",
     "arabicName": "أمين عبدالرازق",
-    "department": "Pediatrics",
+    "department": "Orthopedic Surgery",
     "mobileNumber": "01227392464",
     "isActive": true
   },
@@ -404,7 +404,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "79",
     "name": "Haytham Badawy",
     "arabicName": "هيثم بدوي",
-    "department": "Pediatrics",
+    "department": "Urology",
     "mobileNumber": "01223690597",
     "isActive": true
   },
@@ -1532,9 +1532,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "300",
     "name": "Mona Abd elSalam Abd elSalam",
     "arabicName": "مني عبدالسلام عبدالسلام",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "302",
@@ -1900,9 +1900,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "353",
     "name": "Haitham Ahmed Elsayed Mohamed",
     "arabicName": "هيثم احمد السيد محمد",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "01280160983",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "354",
@@ -2252,9 +2252,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "400",
     "name": "reham abdelhaleem",
     "arabicName": "ريهام عبدالحليم",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "401",
@@ -2724,7 +2724,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "462",
     "name": "barcode barcode barcode barcode",
     "arabicName": "barcode barcode barcode barcode",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
     "isActive": false
   },
@@ -4380,9 +4380,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "949",
     "name": "Mina Fares Shehata Gorge",
     "arabicName": "مينا فارس شحاتة جورجى",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "969",
@@ -4404,9 +4404,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "977",
     "name": "Mohamed Amer Ibrahim Mohamed",
     "arabicName": "محمد عامر إبراهيم محمد",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "979",
@@ -4468,9 +4468,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "1064",
     "name": "Ghada Mohamed Ali Ahmed",
     "arabicName": "غادة محمد علي احمد",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "1068",
@@ -4732,9 +4732,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "1238",
     "name": "Omnia Hassan Mohamed Yousef",
     "arabicName": "امنية حسن محمد يوسف",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "1239",
@@ -5260,17 +5260,17 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "1568",
     "name": "Rabab Adel Abdelhalim Dergham",
     "arabicName": "رباب عادل عبدالحليم ضرغام",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "1569",
     "name": "Walaa Mahmoud Ahmed Aly",
     "arabicName": "ولاء محمود احمد على",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "1589",
@@ -6260,9 +6260,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "2373",
     "name": "Mohamed Ehab Abdelrahman youssef",
     "arabicName": "محمد ايهاب عبد الرحمن يوسف",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "2380",
@@ -6620,9 +6620,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "2556",
     "name": "Nouran Tawfek AbdelSalam Tawfek",
     "arabicName": "نوران توفيق عبد السلام توفيق",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "01060122230",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "2557",
@@ -6860,9 +6860,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "2745",
     "name": "Ghada Mohy-Eldin Mohamed Farrag",
     "arabicName": "غادة محى الدين محمد فراج",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "2746",
@@ -7052,9 +7052,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "2820",
     "name": "Amal Elsayed Ahmed Helmy",
     "arabicName": "امل السيد احمد حلمي",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "2825",
@@ -7924,9 +7924,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "3513",
     "name": "Nada khaled Mohamed hussein",
     "arabicName": "ندي خالد محمد حسين",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "01553618899",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "3518",
@@ -7996,9 +7996,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "3562",
     "name": "Abir Rabiee Abdelmaguied Mohamed",
     "arabicName": "عبير ربيع عبد المجيد محمد",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "01222224168",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "3565",
@@ -8436,9 +8436,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "3780",
     "name": "Amira Hassan Kamal Hassan",
     "arabicName": "Amira Hassan Kamal Hassan",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "3786",
@@ -8492,9 +8492,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "3803",
     "name": "Mohamed Alaa Abdelhay Hassan",
     "arabicName": "Mohamed Alaa Abdelhay Hassan",
-    "department": "طبيب معمل",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "3806",
@@ -8524,9 +8524,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "3809",
     "name": "Sara Ali Ebrahim Rayan",
     "arabicName": "Sara Ali Ebrahim Rayan",
-    "department": "طبيب معمل",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "3810",
@@ -8780,7 +8780,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "202260",
     "name": "Marawan Mohamed Hossam-eldin Ebrahim Elshafie",
     "arabicName": "مروان محمد حسام الدين ابراهيم الشافعى",
-    "department": "Pediatrics",
+    "department": "Orthopedic Surgery",
     "mobileNumber": "",
     "isActive": true
   },
@@ -9476,9 +9476,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "030124.11.01.29",
     "name": "Yasser Eldoyek",
     "arabicName": "ياسر الدويك",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "030125.11.11.08",
@@ -9884,9 +9884,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "040124.11.57.13",
     "name": "Gilan Fadaly Laboratory",
     "arabicName": "جيلان فضالي معمل",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "040126.11.49.43",
@@ -9948,17 +9948,17 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "040323.07.49.12",
     "name": "Shahinda Rezk",
     "arabicName": "شاهندا رزق",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "040323.07.54.58",
     "name": "Emaan Naga",
     "arabicName": "ايمان نجا",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "040323.09.54.13",
@@ -11908,9 +11908,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "110224.10.32.31",
     "name": "Nada Mahmoud Soliman Yaqoot",
     "arabicName": "ندي محمود سليمان ياقوت",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "110225.01.46.02",
@@ -13092,9 +13092,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "150123.05.32.29",
     "name": "Mona Tolba",
     "arabicName": "مني طلبي",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "150123.11.10.03",
@@ -13532,9 +13532,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "160325.02.10.05",
     "name": "Ahmed Hesham Mostafa Abdelfatah",
     "arabicName": "Ahmed Hesham Mostafa Abdelfatah",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "160423.10.05.44",
@@ -13700,7 +13700,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "160726.01.40.36",
     "name": "Moustafa Elsayed Elsayed Hewalla",
     "arabicName": "Moustafa Elsayed Elsayed Hewalla",
-    "department": "Nephrology",
+    "department": "Internal Medicine",
     "mobileNumber": "",
     "isActive": true
   },
@@ -13988,9 +13988,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "170824.02.27.22",
     "name": "Asmaa Mohamed Nasreldin Elsayed",
     "arabicName": "اسماء محمد نصرالدين السيد",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "170824.10.52.29",
@@ -14196,7 +14196,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "180126.03.03.04",
     "name": "Abeer Mahmoud Ali Ebrahim",
     "arabicName": "Abeer Mahmoud Ali Ebrahim",
-    "department": "Nephrology",
+    "department": "Internal Medicine",
     "mobileNumber": "",
     "isActive": true
   },
@@ -14308,7 +14308,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "180726.02.44.44",
     "name": "Hassan Abdelfattah Hassan Kheder",
     "arabicName": "Hassan Abdelfattah Hassan Kheder",
-    "department": "Nephrology",
+    "department": "Internal Medicine",
     "mobileNumber": "01060039508",
     "isActive": true
   },
@@ -14372,7 +14372,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "181123.10.47.09",
     "name": "Lab   Reservation",
     "arabicName": "Lab Reservation",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
     "isActive": false
   },
@@ -15364,9 +15364,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "210724.01.56.22",
     "name": "Hala Khalil Maghrby Abdullah",
     "arabicName": "هاله خليل مغربي عبدالله",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "210724.12.20.32",
@@ -16108,9 +16108,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "230125.03.42.48",
     "name": "Asmaa Imbark Hassan Ahmed",
     "arabicName": "اسماء امبارك حسن احمد",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "230125.06.13.25",
@@ -17244,9 +17244,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "270624.11.52.54",
     "name": "Norhan Mohamed Ali Omar Kwlib",
     "arabicName": "نورهان محمد علي عمر كليب",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "270626.02.01.17",
@@ -17332,7 +17332,7 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "270925.10.58.05",
     "name": "Ayman Mohamed ismaiell khalifa",
     "arabicName": "ايمن محمد اسماعيل خليفة",
-    "department": "Pediatrics",
+    "department": "Cardiology",
     "mobileNumber": "01091919554",
     "isActive": true
   },
@@ -17612,9 +17612,9 @@ export const DOCTORS_DATABASE: Doctor[] = [
     "id": "280625.04.07.32",
     "name": "Mohamed Makayd Mohamed Abdelader Mahgob",
     "arabicName": "محمد مكايد محمد عبدالقادر محجوب",
-    "department": "Laboratory",
+    "department": "Clinical Pathology",
     "mobileNumber": "",
-    "isActive": false
+    "isActive": true
   },
   {
     "id": "280626.11.43.01",

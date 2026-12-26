@@ -28,9 +28,15 @@ export const CANONICAL_SPECIALTIES = [
   "Clinical Pharmacy",
   "OPD Coordinator",
   "Home Care",
+  "Clinical Pathology",
 ] as const;
 
 export type CanonicalSpecialty = (typeof CANONICAL_SPECIALTIES)[number];
+
+export const EXCLUDED_DOCTOR_IDS = new Set([
+  "462",              // barcode barcode barcode barcode
+  "181123.10.47.09",  // Lab Reservation
+]);
 
 export const NEPHROLOGY_DOCTOR_IDS = new Set([
   "55", "56", "57", "58", "251", "252", "348", "401", "724", "1177",
@@ -80,8 +86,6 @@ export function normalizeSpecialty(rawDept: string): { active: boolean; departme
     lower.includes("neurolog") ||
     lower.includes("neuropsychiatr") ||
     lower.includes("pediatric cardiology") ||
-    lower.includes("laboratory") ||
-    aNorm.includes("معمل") ||
     lower.includes("nurse") ||
     lower.includes("medical records") ||
     lower.includes("speciality") ||
@@ -106,6 +110,23 @@ export function normalizeSpecialty(rawDept: string): { active: boolean; departme
     if (lower === canonical.toLowerCase()) {
       return { active: true, department: canonical };
     }
+  }
+
+  // Clinical Pathology (Independent Specialty - Clinical Pathology & Laboratory Medicine)
+  // Evaluated early because "الإكلينيكية" contains the Arabic substring "كلي" which would otherwise match Nephrology.
+  if (
+    lower.includes("clinical pathology") ||
+    lower.includes("patholog") ||
+    lower.includes("laboratory") ||
+    /\blab\b/.test(lower) ||
+    /\bcp\b/.test(lower) ||
+    lower.includes("clin path") ||
+    aNorm.includes("باثولوج") ||
+    aNorm.includes("معمل") ||
+    aNorm.includes("مختبر") ||
+    aNorm.includes("تحاليل")
+  ) {
+    return { active: true, department: "Clinical Pathology" };
   }
 
   // =========================================================================
@@ -419,5 +440,6 @@ export const SPECIALTY_OPTIONS: SpecialtyOption[] = [
   { value: "Clinical Pharmacy", labelEn: "Clinical Pharmacy", labelAr: "الصيدلة الإكلينيكية" },
   { value: "OPD Coordinator", labelEn: "OPD Coordinator", labelAr: "منسق العيادات الخارجية" },
   { value: "Home Care", labelEn: "Home Care", labelAr: "الرعاية والزيارات المنزلية" },
+  { value: "Clinical Pathology", labelEn: "Clinical Pathology", labelAr: "الباثولوجيا الإكلينيكية والمعمل" },
 ];
 

@@ -126,7 +126,7 @@ BEGIN
        'Cardiothoracic Surgery', 'Urology', 'Orthopedic Surgery',
        'Neurosurgery', 'Oncology', 'ENT', 'Obstetrics and gynecology',
        'Radiology', 'Physiotherapy', 'Anesthesiology & Pain Therapy',
-       'Clinical Pharmacy', 'OPD Coordinator', 'Home Care'
+       'Clinical Pharmacy', 'OPD Coordinator', 'Home Care', 'Clinical Pathology'
      ));
 
   ALTER TABLE public.doctors DROP CONSTRAINT IF EXISTS chk_active_canonical_dept;
@@ -138,7 +138,7 @@ BEGIN
       'Cardiothoracic Surgery', 'Urology', 'Orthopedic Surgery',
       'Neurosurgery', 'Oncology', 'ENT', 'Obstetrics and gynecology',
       'Radiology', 'Physiotherapy', 'Anesthesiology & Pain Therapy',
-      'Clinical Pharmacy', 'OPD Coordinator', 'Home Care'
+      'Clinical Pharmacy', 'OPD Coordinator', 'Home Care', 'Clinical Pathology'
     )
   );
 END $$;

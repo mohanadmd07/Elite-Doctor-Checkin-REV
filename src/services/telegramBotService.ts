@@ -88,6 +88,13 @@ const SPECIALTY_ABBREVIATIONS: Record<string, string> = {
   onco: "Oncology",
   nutrition: "Nutrition",
   pharmacy: "Clinical Pharmacy",
+  "clinical pathology": "Clinical Pathology",
+  "clin path": "Clinical Pathology",
+  pathology: "Clinical Pathology",
+  path: "Clinical Pathology",
+  cp: "Clinical Pathology",
+  lab: "Clinical Pathology",
+  laboratory: "Clinical Pathology",
 };
 
 // In-memory deduplication cache for Telegram update_id (24-hour TTL)

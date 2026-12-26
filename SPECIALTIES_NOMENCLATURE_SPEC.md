@@ -52,11 +52,13 @@ This specification establishes a clean, unified **15-specialty canonical hospita
 | 18 | **Emergency Medicine** | Emergency, Emergency Medicine, ER Doctors. | 26 |
 | 19 | **Nutrition** | Adult Nutrition, Nutrition, Sports nutrition, Pediatric Nutrition. | 17 |
 | 20 | **OPD Coordinator** | OPD Coordinator (Rahma Adawy, Hebatullah Osama, Bahaa El Semary, Rana Mohamed). | 4 |
-| **Total** | **Active Inpatient Specialties** | **All 20 Canonical Specialties** | **1,905** |
+| 21 | **Home Care** | Home Care, Home Visit, Home Visits, زيارات منزلية, رعاية منزلية. | — |
+| 22 | **Clinical Pathology** | Clinical Pathology, Pathology, Laboratory, Lab, CP, Clin Path, طبيب معمل, معمل, مختبر, تحاليل, باثولوجي/باثولوجيا (excludes placeholder IDs `462` and `181123.10.47.09`). | 30 |
+| **Total** | **Active Inpatient Specialties** | **All 22 Canonical Specialties** | **1,935+** |
 
 ### Excluded & Filtered-out Domains (`is_active = false`):
-- **Outpatient / Specialized**: `Home Visit`, `Home Visits`, `Dental`, `General Dental`, `Orthodontist`, `Pediatric Dentistry`, `Dermatology and Cosmotology`, `طبيب جلدية`, `Hair Transplant`, `Psoriasis`, `Ophthalmology`, `Neurology`, `Neurology and Neuropsychiatry`, `Neuropsychiatry`, `Pediatric Cardiology`.
-- **Non-Inpatient / Administrative**: `Laboratory`, `External Laboratory`, `طبيب معمل`, `Chemical preparation nurse`, `Medical Records`, `NULL`, `Offers`, `Other`, `Visiting Doctor Assessments`, `Check Up Program`.
+- **Outpatient / Specialized**: `Dental`, `General Dental`, `Orthodontist`, `Pediatric Dentistry`, `Dermatology and Cosmotology`, `طبيب جلدية`, `Hair Transplant`, `Psoriasis`, `Ophthalmology`, `Neurology`, `Neurology and Neuropsychiatry`, `Neuropsychiatry`, `Pediatric Cardiology`.
+- **Non-Inpatient / Administrative**: `Chemical preparation nurse`, `Medical Records`, `NULL`, `Offers`, `Other`, `Visiting Doctor Assessments`, `Check Up Program`, and lab placeholder rows (`462`, `181123.10.47.09`).
 - **Frontend Search Enforcement**: Filtered-out doctors are strictly excluded from autocomplete, ranked search, exact lookup (`/api/doctors/:id`), and the Admin database table. Only active canonical physicians appear in search.
 
 ---
@@ -97,7 +99,11 @@ CHECK (
         'Obstetrics and gynecology',
         'Radiology',
         'Physiotherapy',
-        'Anesthesiology & Pain Therapy'
+        'Anesthesiology & Pain Therapy',
+        'Clinical Pharmacy',
+        'OPD Coordinator',
+        'Home Care',
+        'Clinical Pathology'
     )
 );
 ```
