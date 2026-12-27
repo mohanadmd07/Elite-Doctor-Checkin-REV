@@ -15,6 +15,7 @@ import path from "path";
 import crypto from "crypto";
 import { normalizeSpecialty, SPECIALTY_OPTIONS } from "../data/specialties.js";
 import { getSupabase, fetchAllRowsFromSupabase } from "../db/supabase.js";
+import { getGatewayDoctorGroup, getGatewayMode, getGatewayTestGroup, putInGatewayMailbox } from "./gatewayMailbox.js";
 
 const DATA_DIR = process.env.VERCEL ? "/tmp" : path.join(process.cwd(), "data");
 const DOCTOR_CALLS_FILE = path.join(DATA_DIR, "doctor_calls.json");
@@ -1432,6 +1433,31 @@ export async function sendGreenApiTextMessage(params: {
 }
 
 /**
+ * Sends a doctor alert through the WhatsApp gateway when it is switched on and ready, otherwise through Green-API.
+ * An alert the gateway accepts but does not confirm within 60 seconds is sent by runGatewayBackup.
+ */
+export async function sendDoctorAlert(params: {
+  chatId: string;
+  message: string;
+  /** Unique per alert: the gateway sends the same ID only once. */
+  callId: string;
+  isTest?: boolean;
+}): Promise<{ success: boolean; idMessage?: string; error?: string }> {
+  const { chatId, message, callId, isTest = false } = params;
+  const mode = getGatewayMode();
+  const toTestGroup = isTest && mode === "test";
+  if (mode === "live" || toTestGroup) {
+    const group = toTestGroup ? getGatewayTestGroup() : getGatewayDoctorGroup();
+    const alertId = await putInGatewayMailbox({ callId, group, message });
+    if (alertId) return { success: true, idMessage: `gateway:${alertId}` };
+    // A trial must not reach the doctors.
+    if (toTestGroup) return { success: false, error: "The WhatsApp gateway is not ready." };
+    console.warn(`[Gateway] Not ready, sending ${callId} through Green-API`);
+  }
+  return sendGreenApiTextMessage({ chatId, message });
+}
+
+/**
  * Reads instance webhook settings directly from Green-API
  */
 export async function getGreenApiSettings(): Promise<{
@@ -1731,11 +1757,13 @@ export async function sendTestDoctorCallAlert(): Promise<{
     `📍 *Location:* Room *TEST-101*\n` +
     `🩺 *Specialty:* Testing & Diagnostics\n` +
     `📞 *Status:* Operational\n\n` +
-    `⚡ _This is a verified test dispatch confirming Green-API automation is working correctly._`;
+    `⚡ _This is a verified test dispatch confirming WhatsApp automation is working correctly._`;
 
-  const dispatchRes = await sendGreenApiTextMessage({
+  const dispatchRes = await sendDoctorAlert({
     chatId: targetGroupId,
-    message: testAlertText
+    message: testAlertText,
+    callId: `test_${Date.now()}`,
+    isTest: true
   });
 
   if (!dispatchRes.success) {
@@ -2222,9 +2250,10 @@ export async function processDoctorCallWebhook(params: {
       });
 
       console.log(`[DoctorCall] Dispatching alert to target group ${targetGroupId}:\n${alertText}`);
-      const dispatchRes = await sendGreenApiTextMessage({
+      const dispatchRes = await sendDoctorAlert({
         chatId: targetGroupId,
-        message: alertText
+        message: alertText,
+        callId
       });
 
       if (dispatchRes.success) {
@@ -2657,9 +2686,10 @@ export async function reDispatchDoctorCall(params: {
     isOffShiftCoverage: usedShiftFallback
   });
 
-  const dispatchRes = await sendGreenApiTextMessage({
+  const dispatchRes = await sendDoctorAlert({
     chatId: targetGroupId,
-    message: alertText
+    message: alertText,
+    callId: `${target.id}#${Date.now()}`
   });
 
   if (!dispatchRes.success) {
@@ -2817,9 +2847,10 @@ export async function sendCustomDoctorCall(params: {
   console.log(`[Custom DoctorCall] Dispatching to ${targetGroupId} for Room ${payload.room}, Dept ${preview.canonicalDepartment}:`);
   console.log(finalMessage);
 
-  const dispatchRes = await sendGreenApiTextMessage({
+  const dispatchRes = await sendDoctorAlert({
     chatId: targetGroupId,
-    message: finalMessage
+    message: finalMessage,
+    callId
   });
 
   const status: "dispatched" | "no_doctor_present" | "failed" = dispatchRes.success

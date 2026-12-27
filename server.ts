@@ -46,6 +46,7 @@ import {
   runCorruptedCallDatesRepair
 } from "./src/services/doctorCallDispatcher.js";
 import { prayerRouter } from "./src/routes/prayerRoutes.js";
+import { runGatewayBackup } from "./src/services/gatewayBackup.js";
 import { createTelegramRouter } from "./src/routes/telegramRoutes.js";
 
 // In-memory cache for latest client-rendered Retina header image
@@ -4090,6 +4091,16 @@ app.get(["/api/cron/send-daily-sheet", "/cron/send-daily-sheet"], async (req, re
 
 // Muslim Prayer-Time WhatsApp Notifications (Alexandria, Egypt)
 app.use(["/api/prayer", "/prayer"], prayerRouter);
+
+// Called by Supabase only while a gateway alert is overdue. Needs no secret: it can only send what the database says is due.
+app.post(["/api/cron/gateway-backup", "/cron/gateway-backup"], async (_req, res) => {
+  try {
+    res.json(await runGatewayBackup());
+  } catch (err: any) {
+    console.error("[Gateway] Backup run failed:", err?.message || err);
+    res.status(500).json({ error: "Backup run failed" });
+  }
+});
 
 // Telegram Bot Doctor Call Dispatcher
 app.use(
