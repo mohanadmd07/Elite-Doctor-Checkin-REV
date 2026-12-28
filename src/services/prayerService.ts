@@ -1,5 +1,11 @@
 import { getSupabase } from "../db/supabase.js";
 import { sendGreenApiTextMessage } from "./doctorCallDispatcher.js";
+import {
+  getGatewayDoctorGroup,
+  getGatewayPrayerMode,
+  getGatewayTestGroup,
+  putInGatewayMailbox,
+} from "./gatewayMailbox.js";
 
 export const PRAYER_NAMES = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
 export type PrayerName = (typeof PRAYER_NAMES)[number];
@@ -129,7 +135,12 @@ export interface PrayerGroupConfig {
   id: string;
   name: string;
   sourceEnv: string;
+  /** The group's name in the WhatsApp gateway. Empty: Green API only. */
+  gatewayName: string;
 }
+
+/** The gateway sends urgent messages about 7 seconds apart and gives up after 40 seconds. */
+export const MAX_PRAYER_GROUPS = 4;
 
 /**
  * Resolves all unique configured WhatsApp groups across environment variables.
@@ -137,8 +148,9 @@ export interface PrayerGroupConfig {
 export function getAllConfiguredPrayerGroups(): PrayerGroupConfig[] {
   const map = new Map<string, PrayerGroupConfig>();
 
-  const processEnvVar = (val: string | undefined, defaultName: string, envName: string) => {
+  const processEnvVar = (val: string | undefined, defaultName: string, envName: string, gatewayNames = "") => {
     if (!val) return;
+    const aliases = gatewayNames.split(",").map((s) => s.trim());
     const parts = val.split(",").map((s) => s.trim()).filter(Boolean);
     parts.forEach((raw, idx) => {
       const cleanNum = raw.replace(/@.*$/, "").trim();
@@ -146,13 +158,25 @@ export function getAllConfiguredPrayerGroups(): PrayerGroupConfig[] {
       const fullId = `${cleanNum}@g.us`;
       if (!map.has(fullId)) {
         const name = parts.length > 1 ? `${defaultName} #${idx + 1}` : defaultName;
-        map.set(fullId, { id: fullId, name, sourceEnv: envName });
+        map.set(fullId, { id: fullId, name, sourceEnv: envName, gatewayName: aliases[idx] || "" });
       }
     });
   };
 
-  processEnvVar(process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID, "Elite Buzz Group", "WHATSAPP_ELITE_BUZZ_GROUP_ID");
-  processEnvVar(process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID, "Doctor Call Group", "WHATSAPP_DOCTOR_CALL_GROUP_ID");
+  processEnvVar(process.env.WHATSAPP_ELITE_BUZZ_GROUP_ID, "Elite Buzz Group", "WHATSAPP_ELITE_BUZZ_GROUP_ID", process.env.GATEWAY_BUZZ_GROUP);
+  processEnvVar(process.env.WHATSAPP_DOCTOR_CALL_GROUP_ID, "Doctor Call Group", "WHATSAPP_DOCTOR_CALL_GROUP_ID", getGatewayDoctorGroup());
+
+  // Groups that get prayers only: "Name|WhatsApp ID|gateway name", separated by commas.
+  for (const entry of (process.env.WHATSAPP_PRAYER_GROUPS || "").split(",")) {
+    const [name, rawId = "", gatewayName = ""] = entry.split("|").map((s) => s.trim());
+    const digits = rawId.replace(/@g\.us$/, "");
+    if (!name || !/^[\d-]{10,}$/.test(digits)) {
+      if (entry.trim()) console.warn("[prayer] Ignored an incomplete entry in WHATSAPP_PRAYER_GROUPS");
+      continue;
+    }
+    const id = `${digits}@g.us`;
+    if (!map.has(id)) map.set(id, { id, name, sourceEnv: "WHATSAPP_PRAYER_GROUPS", gatewayName });
+  }
 
   return Array.from(map.values());
 }
@@ -209,12 +233,12 @@ export async function getActivePrayerWhatsAppGroupIds(): Promise<string[]> {
   const selected = await getSelectedPrayerGroups();
 
   if (selected === null) {
-    return allConfigured;
+    return allConfigured.slice(0, MAX_PRAYER_GROUPS);
   }
 
   const matched = allConfigured.filter((id) => selected.includes(id));
   if (matched.length === 0 && selected.length > 0 && allConfigured.length > 0) {
-    return allConfigured;
+    return allConfigured.slice(0, MAX_PRAYER_GROUPS);
   }
 
   return matched;
@@ -484,6 +508,33 @@ export async function executePrayerFetch(options: { force?: boolean; daysCount?:
 }
 
 /**
+ * Sends one prayer message to one group: through the WhatsApp gateway when it is switched on and ready,
+ * otherwise through Green API. runGatewayBackup covers a message the gateway takes but does not confirm.
+ */
+async function sendPrayerMessage(params: {
+  chatId: string;
+  message: string;
+  /** Unique per message: the gateway sends the same ID only once. */
+  callId: string;
+  isTest?: boolean;
+}): Promise<{ success: boolean; idMessage?: string; error?: string }> {
+  const { chatId, message, callId, isTest = false } = params;
+  const mode = getGatewayPrayerMode();
+  const toTestGroup = isTest && mode === "test";
+  const group = toTestGroup
+    ? getGatewayTestGroup()
+    : getAllConfiguredPrayerGroups().find((g) => g.id === chatId)?.gatewayName;
+  if (toTestGroup || (mode === "live" && group)) {
+    const id = await putInGatewayMailbox({ callId, group: group || "", message });
+    if (id) return { success: true, idMessage: `gateway:${id}` };
+    // A trial must not reach a real group.
+    if (toTestGroup) return { success: false, error: "The WhatsApp gateway is not ready." };
+    console.warn(`[prayer] Gateway not ready, sending ${callId} through Green API`);
+  }
+  return sendGreenApiTextMessage({ chatId, message });
+}
+
+/**
  * Dispatcher executed every minute by external scheduler.
  * Checks if any prayer is due (tolerance 0 to +2 minutes late).
  * Uses atomic CAS claim to ensure exactly-once delivery.
@@ -652,15 +703,20 @@ export async function executePrayerDispatch(): Promise<{
   // 6. Sequential send with ~1s delay between groups and 1 retry on failure
   for (let i = 0; i < targetGroupIds.length; i++) {
     const targetChatId = targetGroupIds[i];
+    const outgoing = {
+      chatId: targetChatId,
+      message: messageText,
+      callId: `prayer:${today}:${prayerName}:${targetChatId}`,
+    };
     if (i > 0) {
       await sleep(1000); // ~1s delay between groups
     }
 
-    let result = await sendGreenApiTextMessage({ chatId: targetChatId, message: messageText });
+    let result = await sendPrayerMessage(outgoing);
     if (!result.success) {
       console.warn(`[prayer] Group ${targetChatId} send failed, retrying once in 500ms...`);
       await sleep(500);
-      result = await sendGreenApiTextMessage({ chatId: targetChatId, message: messageText });
+      result = await sendPrayerMessage(outgoing);
     }
 
     groupResults.push({
@@ -708,6 +764,7 @@ export async function getPrayerStatus(): Promise<{
   cairo_time: string;
   configured_groups_count: number;
   available_groups: PrayerGroupConfig[];
+  max_selected_groups: number;
   selected_groups: string[];
   today: { date: string; times: any[]; notifications: any[] };
   upcoming_days_cached: number;
@@ -727,7 +784,7 @@ export async function getPrayerStatus(): Promise<{
   if (!supabase) {
     const activeSelected =
       selectedPrayerGroupsMemory === null
-        ? allConfiguredIds
+        ? allConfiguredIds.slice(0, MAX_PRAYER_GROUPS)
         : allConfiguredIds.filter((id) => selectedPrayerGroupsMemory!.includes(id));
     return {
       enabled: isEnabled,
@@ -736,6 +793,7 @@ export async function getPrayerStatus(): Promise<{
       cairo_time: cairoTime,
       configured_groups_count: availableGroups.length,
       available_groups: availableGroups,
+      max_selected_groups: MAX_PRAYER_GROUPS,
       selected_groups: activeSelected,
       today: { date: today, times: [], notifications: [] },
       upcoming_days_cached: 0,
@@ -766,7 +824,7 @@ export async function getPrayerStatus(): Promise<{
   const isPaused = isPrayerPausedMemory;
   const activeSelected =
     selectedPrayerGroupsMemory === null
-      ? allConfiguredIds
+      ? allConfiguredIds.slice(0, MAX_PRAYER_GROUPS)
       : allConfiguredIds.filter((id) => selectedPrayerGroupsMemory!.includes(id));
 
   let allUpcomingTimes = timesRes.data || [];
@@ -801,6 +859,7 @@ export async function getPrayerStatus(): Promise<{
     cairo_time: cairoTime,
     configured_groups_count: availableGroups.length,
     available_groups: availableGroups,
+    max_selected_groups: MAX_PRAYER_GROUPS,
     selected_groups: activeSelected,
     today: {
       date: today,
@@ -824,6 +883,7 @@ export async function sendTestPrayerMessage(options: {
   chatId: string;
   message: string;
   result: any;
+  error?: string;
 }> {
   const isEnabled = process.env.PRAYER_NOTIFICATIONS_ENABLED === "true";
   if (!isEnabled) {
@@ -848,12 +908,20 @@ export async function sendTestPrayerMessage(options: {
   const message = formatPrayerMessage(prayerName, cairoTime, true);
 
   console.log(`[prayer] Sending explicit [TEST] message to single group: ${targetChatId}`);
-  const result = await sendGreenApiTextMessage({ chatId: targetChatId, message });
+  const sentTo = getGatewayPrayerMode() === "test" ? getGatewayTestGroup() : targetChatId;
+  const result = await sendPrayerMessage({
+    chatId: targetChatId,
+    message,
+    // One test per group per minute, so nobody can use up the phone's daily limit by pressing it.
+    callId: `prayer-test:${Math.floor(Date.now() / 60_000)}:${sentTo}`,
+    isTest: true,
+  });
 
   return {
     success: result.success,
-    chatId: targetChatId,
+    chatId: sentTo,
     message,
     result,
+    error: result.error,
   };
 }

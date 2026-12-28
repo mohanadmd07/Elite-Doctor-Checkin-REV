@@ -440,6 +440,7 @@ export default function App() {
     configured_groups_count: number;
     available_groups?: Array<{ id: string; name: string; sourceEnv: string }>;
     selected_groups?: string[];
+    max_selected_groups?: number;
     today: {
       date: string;
       times: Array<{ id?: string; prayer: string; prayer_time: string }>;
@@ -1025,6 +1026,16 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
     }
   };
 
+  const refuseTooManyPrayerGroups = (count: number): boolean => {
+    const max = prayerStatus?.max_selected_groups;
+    if (!max || count <= max) return false;
+    setPrayerActionFeedback({
+      type: "error",
+      message: `At most ${max} groups can get prayer messages, so that doctor calls are not delayed.`,
+    });
+    return true;
+  };
+
   const handleTogglePrayerGroup = async (groupId: string) => {
     if (!prayerStatus) return;
     const current = prayerStatus.selected_groups || [];
@@ -1032,6 +1043,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
     const newSelected = isCurrentlySelected
       ? current.filter((id) => id !== groupId)
       : [...current, groupId];
+    if (!isCurrentlySelected && refuseTooManyPrayerGroups(newSelected.length)) return;
 
     // Optimistically update UI immediately
     setPrayerStatus((prev) => (prev ? { ...prev, selected_groups: newSelected } : prev));
@@ -1078,6 +1090,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
     if (!prayerStatus) return;
     const allGroupIds = (prayerStatus.available_groups || []).map((g) => g.id);
     const newSelected = selectAll ? allGroupIds : [];
+    if (refuseTooManyPrayerGroups(newSelected.length)) return;
 
     setPrayerStatus((prev) => (prev ? { ...prev, selected_groups: newSelected } : prev));
     setIsUpdatingPrayerGroups(true);
@@ -1132,7 +1145,7 @@ CREATE POLICY "Public access to doctor_calls" ON public.doctor_calls FOR ALL USI
       if (json.success) {
         setPrayerActionFeedback({
           type: "success",
-          message: `Test prayer notification sent to ${groupId}!`,
+          message: `Test prayer notification sent to ${json.chatId || groupId}!`,
         });
       } else {
         setPrayerActionFeedback({

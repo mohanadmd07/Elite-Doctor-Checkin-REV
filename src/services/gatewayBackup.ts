@@ -28,12 +28,13 @@ export async function runGatewayBackup(): Promise<{ due: number; sent: number; f
   let sent = 0;
   let failed = 0;
   for (const alert of alerts) {
-    if (alert.group_alias === getGatewayDoctorGroup()) {
+    const prayerChatId = getPrayerChatId(alert.call_id);
+    if (prayerChatId || alert.group_alias === getGatewayDoctorGroup()) {
       const result = await sendGreenApiTextMessage({
-        chatId: getDoctorCallTargetGroupId(),
+        chatId: prayerChatId ?? getDoctorCallTargetGroupId(),
         message: toPlainMessage(alert.body, alert.mentions)
       });
-      await updateCallStatus(alert.call_id, result.success ? "dispatched" : "failed");
+      if (!prayerChatId) await updateCallStatus(alert.call_id, result.success ? "dispatched" : "failed");
       if (!result.success) {
         // Left open, so the next run tries again.
         console.error(`[Gateway] Backup failed for ${alert.call_id}: ${result.error}`);
@@ -47,6 +48,9 @@ export async function runGatewayBackup(): Promise<{ due: number; sent: number; f
   }
   return { due: alerts.length, sent, failed };
 }
+
+/** Prayer messages carry their WhatsApp group: "prayer:<date>:<prayer>:<WhatsApp ID>". */
+const getPrayerChatId = (callId: string) => callId.match(/^prayer:.*:([^:]+@g\.us)$/)?.[1];
 
 async function updateCallStatus(callId: string, status: "dispatched" | "failed"): Promise<void> {
   try {
