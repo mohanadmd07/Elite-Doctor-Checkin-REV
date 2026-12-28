@@ -11,8 +11,12 @@ const MAX_MENTIONS = 5;
 const TIMEOUT_MS = 5000;
 
 /** "off": Green API only. "test": only the test button uses the gateway. "live": all doctor alerts do. */
-export function getGatewayMode(): "off" | "test" | "live" {
-  const mode = process.env.GATEWAY_SEND?.trim().toLowerCase();
+export const getGatewayMode = () => parseMode(process.env.GATEWAY_SEND);
+/** The same for prayer messages. */
+export const getGatewayPrayerMode = () => parseMode(process.env.GATEWAY_PRAYER_SEND);
+
+function parseMode(value: string | undefined): "off" | "test" | "live" {
+  const mode = value?.trim().toLowerCase();
   return mode === "test" || mode === "live" ? mode : "off";
 }
 

@@ -7,6 +7,9 @@ import {
   isPrayerPaused,
   setPrayerPaused,
   updatePrayerSelectedGroups,
+  getAllConfiguredPrayerGroups,
+  MAX_PRAYER_GROUPS,
+  PRAYER_NAMES,
 } from "../services/prayerService.js";
 
 export const prayerRouter = express.Router();
@@ -137,6 +140,13 @@ prayerRouter.post("/groups", async (req, res) => {
       });
     }
 
+    if (selectedGroups.length > MAX_PRAYER_GROUPS) {
+      return res.status(400).json({
+        success: false,
+        error: `At most ${MAX_PRAYER_GROUPS} groups can get prayer messages, so that doctor calls are not delayed.`,
+      });
+    }
+
     const updated = await updatePrayerSelectedGroups(selectedGroups);
     res.status(200).json({
       success: true,
@@ -176,9 +186,15 @@ prayerRouter.post("/fetch-now", prayerKillSwitchMiddleware, async (req, res) => 
  */
 prayerRouter.post("/test", prayerKillSwitchMiddleware, async (req, res) => {
   try {
-    const chatId = typeof req.body?.chatId === "string" ? req.body.chatId : undefined;
-    const prayer = typeof req.body?.prayer === "string" ? req.body.prayer : undefined;
-    const time = typeof req.body?.time === "string" ? req.body.time : undefined;
+    const { chatId, prayer, time } = req.body ?? {};
+    // Anyone can call this, so it must not post free text or reach other chats.
+    if (
+      (prayer !== undefined && !PRAYER_NAMES.includes(prayer)) ||
+      (time !== undefined && !(typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time))) ||
+      (chatId !== undefined && !getAllConfiguredPrayerGroups().some((group) => group.id === chatId))
+    ) {
+      return res.status(400).json({ success: false, error: "Unknown prayer, time or group." });
+    }
 
     const result = await sendTestPrayerMessage({ chatId, prayer, time });
     res.status(200).json(result);
