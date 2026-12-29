@@ -315,6 +315,7 @@ function initPrecompiledPhones() {
 
 // Department mapping utility
 import { normalizeSpecialty, CANONICAL_SPECIALTIES, NEPHROLOGY_DOCTOR_IDS } from "./src/data/specialties.js";
+import { resolveEnrichedCheckInDepartment } from "./src/services/checkinEnrichment.js";
 
 // Department mapping utility utilizing canonical 15-specialty hospital taxonomy
 function normalizeDepartment(dept: string): string {
@@ -646,13 +647,13 @@ function enrichCheckIn(c: CheckIn): CheckIn {
                      "";
   }
 
-  // 3. Resolve Specialty / Department
-  let resolvedDept = doc?.department ? normalizeSpecialty(doc.department).department : normalizeSpecialty(c.department || "").department;
-  if (cleanId === "347" || (c.doctorName && c.doctorName.toLowerCase().includes("kareem mohamed abdelkader"))) {
-    resolvedDept = "Radiology";
-  } else if (NEPHROLOGY_DOCTOR_IDS.has(cleanId)) {
-    resolvedDept = "Nephrology";
-  }
+  // 3. Resolve Specialty / Department (never overwrite explicit check-in specialty with stale static compiledDoctors)
+  const resolvedDept = resolveEnrichedCheckInDepartment({
+    cleanId,
+    doctorName: c.doctorName,
+    checkinDepartment: c.department,
+    registryDepartment: doc?.department
+  });
 
   return {
     ...c,
@@ -4118,6 +4119,10 @@ app.use(
  * Includes 8:00 AM hospital duty day cutoff matching, local Cairo calendar matching, and checkin date.
  */
 async function getMonthlyCheckinsForDate(targetDateStr?: string): Promise<CheckIn[]> {
+  // Ensure Supabase custom_doctors, custom_doctor_phones, and deleted_doctors are synced into memory
+  // before enriching check-ins (uses 5-minute TTL cache on warm instances).
+  await loadEnrichedDoctorsDatabase();
+
   const defaultDutyDate = getHospitalDutyDate(new Date());
   let dateToMatch = defaultDutyDate;
   if (targetDateStr) {
@@ -4144,7 +4149,7 @@ async function getMonthlyCheckinsForDate(targetDateStr?: string): Promise<CheckI
     const supabase = getSupabase();
     if (supabase) {
       try {
-        // Query ONLY the target date (plus a +/- 1 day timestamp buffer around the date for safety) instead of all 938+ rows
+        // Query ONLY the target date instead of all 938+ rows
         const { data, error } = await supabase
           .from("monthly_checkins")
           .select(CHECKIN_SLIM_COLUMNS)
@@ -4161,10 +4166,11 @@ async function getMonthlyCheckinsForDate(targetDateStr?: string): Promise<CheckI
               department: row.department,
               shifts: Array.isArray(row.shifts) ? row.shifts : [],
               timestamp: row.checkin_timestamp,
+              checkinDate: row.checkin_date || undefined,
               mobileNumber: row.mobile_number || "",
             }))
             .filter(c => {
-              const sheetDate = getEgyptDateStr(c.timestamp);
+              const sheetDate = (c as any).checkinDate || getEgyptDateStr(c.timestamp);
               return sheetDate === dateToMatch && c.id.toLowerCase().trim() !== "emp";
             });
         }
