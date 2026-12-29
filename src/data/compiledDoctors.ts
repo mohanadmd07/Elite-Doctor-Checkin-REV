@@ -924,7 +924,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Magdy Ahmed Mohammed aleryan",
     "arabicName": "مجدي احمد محمد العريان",
     "department": "Emergency Medicine",
-    "mobileNumber": "01157424848"
+    "mobileNumber": ""
   },
   {
     "id": "228",
@@ -1128,7 +1128,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Sahar Karadawy",
     "arabicName": "سحر قرضاوي",
     "department": "Anesthesia and pain therapy",
-    "mobileNumber": "01285802930"
+    "mobileNumber": ""
   },
   {
     "id": "265",
@@ -1247,7 +1247,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Ayman Ibrahim Moustafa Kamal",
     "arabicName": "ايمن إبراهيم مصطفى كمال",
     "department": "Anesthesia and pain therapy",
-    "mobileNumber": "01001469273"
+    "mobileNumber": ""
   },
   {
     "id": "287",
@@ -1310,7 +1310,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Ahmed Mohamed Abass Moustafa",
     "arabicName": "احمد محمد عباس مصطفى",
     "department": "Radiology",
-    "mobileNumber": "01127791717"
+    "mobileNumber": ""
   },
   {
     "id": "296",
@@ -1583,7 +1583,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Ahmed Hasanen Ahmed Abdullah",
     "arabicName": "احمد حسنين احمد عبد الله",
     "department": "Radiology",
-    "mobileNumber": "01112568416"
+    "mobileNumber": ""
   },
   {
     "id": "341",
@@ -1968,7 +1968,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Ahmed Gouda",
     "arabicName": "احمد جودة",
     "department": "Obstetrics and gynecology",
-    "mobileNumber": "01026884808"
+    "mobileNumber": ""
   },
   {
     "id": "400",
@@ -2073,7 +2073,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Bassem Mohammed Mohammed Aboghonima",
     "arabicName": "باسم محمد محمد ابو غنيمة",
     "department": "Cardiology",
-    "mobileNumber": "01222148642"
+    "mobileNumber": ""
   },
   {
     "id": "416",
@@ -2087,7 +2087,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Ahmed Elsaied Awad Ali",
     "arabicName": "احمد السعيد عوض علي",
     "department": "Cardiology",
-    "mobileNumber": "01222899191"
+    "mobileNumber": ""
   },
   {
     "id": "418",
@@ -2339,7 +2339,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Ahmed Helmy Fouad Abousheasha",
     "arabicName": "احمد حلمي فؤاد ابوشعيشع",
     "department": "Orthopedics",
-    "mobileNumber": "01005080623"
+    "mobileNumber": ""
   },
   {
     "id": "456",
@@ -2479,7 +2479,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Walid Amber . .",
     "arabicName": "وليد عنبر . .",
     "department": "General Surgery",
-    "mobileNumber": "01228717661"
+    "mobileNumber": ""
   },
   {
     "id": "479",
@@ -2493,7 +2493,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Majed saad Malika .",
     "arabicName": "ماجد سعد مليكه .",
     "department": "Anesthesia and pain therapy",
-    "mobileNumber": "01062103243"
+    "mobileNumber": ""
   },
   {
     "id": "481",
@@ -2612,7 +2612,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Azza Al-Shenety . .",
     "arabicName": "عزة الشنيطي . .",
     "department": "Anesthesia and pain therapy",
-    "mobileNumber": "01000918711"
+    "mobileNumber": ""
   },
   {
     "id": "498",
@@ -2703,7 +2703,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Amr Raghab Hiba Ghazy Hiba",
     "arabicName": "عمرو راغب هيبة غازي هيبة",
     "department": "Anesthesia and pain therapy",
-    "mobileNumber": "01274709989"
+    "mobileNumber": ""
   },
   {
     "id": "511",
@@ -2738,7 +2738,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "ragab Elbeltagy . .",
     "arabicName": "رجب البلتاجي . .",
     "department": "Anesthesia and pain therapy",
-    "mobileNumber": "01004670691"
+    "mobileNumber": ""
   },
   {
     "id": "517",
@@ -2759,7 +2759,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Mostafa Abdelaziz",
     "arabicName": "مصطفي عبدالعزيز",
     "department": "Anesthesia and pain therapy",
-    "mobileNumber": "01092936216"
+    "mobileNumber": ""
   },
   {
     "id": "520",
@@ -2885,7 +2885,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Moustafa Abd Elnaby",
     "arabicName": "مصطفى عبدالنبي",
     "department": "ENT",
-    "mobileNumber": "01098619959"
+    "mobileNumber": ""
   },
   {
     "id": "539",
@@ -3046,7 +3046,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Abdelrhman Mahmoud Mohamed Ali",
     "arabicName": "عبدالرحمن محمود محمد علي",
     "department": "Pediatrics",
-    "mobileNumber": "01550189963"
+    "mobileNumber": ""
   },
   {
     "id": "563",
@@ -3081,7 +3081,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Eslam Hamdy Mohamed Elshafie",
     "arabicName": "اسلام حمدي محمد الشافعي",
     "department": "Emergency Medicine",
-    "mobileNumber": "01156565900"
+    "mobileNumber": ""
   },
   {
     "id": "568",
@@ -3235,7 +3235,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Ahmed Saad elden Mohamed Mousa",
     "arabicName": "احمد سعد الدين محمد موسى",
     "department": "General Surgery",
-    "mobileNumber": "01001633564"
+    "mobileNumber": ""
   },
   {
     "id": "595",
@@ -3375,7 +3375,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Haytham Elmohamdy Mohamed Awad",
     "arabicName": "هيثم المحمدي محمد عوض",
     "department": "Radiology",
-    "mobileNumber": "01005084562"
+    "mobileNumber": ""
   },
   {
     "id": "617",
@@ -6497,7 +6497,7 @@ export const COMPILED_DOCTORS: CompiledDoctor[] = [
     "name": "Maya Mohamed Mohamed Ali",
     "arabicName": "مايا محمد محمد علي",
     "department": "Anesthesia and pain therapy",
-    "mobileNumber": "01221596270"
+    "mobileNumber": ""
   },
   {
     "id": "3116",
