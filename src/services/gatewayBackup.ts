@@ -8,6 +8,7 @@ import {
   sendGreenApiTextMessage
 } from "./doctorCallDispatcher.js";
 import { getGatewayDoctorGroup, toPlainMessage } from "./gatewayMailbox.js";
+import { isPrayersOnlyGroup } from "./prayerService.js";
 
 interface OverdueAlert {
   id: string;
@@ -29,7 +30,9 @@ export async function runGatewayBackup(): Promise<{ due: number; sent: number; f
   let failed = 0;
   for (const alert of alerts) {
     const prayerChatId = getPrayerChatId(alert.call_id);
-    if (prayerChatId || alert.group_alias === getGatewayDoctorGroup()) {
+    if (prayerChatId && isPrayersOnlyGroup(prayerChatId)) {
+      console.error(`[Gateway] ${alert.call_id} was not confirmed, and its group has no backup`);
+    } else if (prayerChatId || alert.group_alias === getGatewayDoctorGroup()) {
       const result = await sendGreenApiTextMessage({
         chatId: prayerChatId ?? getDoctorCallTargetGroupId(),
         message: toPlainMessage(alert.body, alert.mentions)

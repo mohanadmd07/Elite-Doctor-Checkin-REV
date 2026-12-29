@@ -131,10 +131,18 @@ describe("a prayer that is due", () => {
   it.each(["off", "test", ""])("stays with Green API when the switch is '%s'", async (mode) => {
     vi.stubEnv("GATEWAY_PRAYER_SEND", mode);
     vi.stubEnv("GATEWAY_SEND", "live");
-    selectedGroups = [PRAYERS];
     await executePrayerDispatch();
     expect(puts()).toEqual([]);
-    expect(greenBodies.map((body) => body.chatId)).toEqual([PRAYERS]);
+    // Not the prayers-only group: Green API's free plan reaches 3 chats a month, and the doctors need theirs.
+    expect(greenBodies.map((body) => body.chatId)).toEqual([BUZZ, DOCTORS]);
+  });
+
+  it("never uses Green API for a prayers-only group, and says it failed", async () => {
+    selectedGroups = [PRAYERS];
+    rpc.mockImplementation(() => answer({ data: null }));
+    await executePrayerDispatch();
+    expect(greenBodies).toEqual([]);
+    expect(updates.at(-1)).toMatchObject({ status: "failed", error: expect.stringContaining("gateway") });
   });
 });
 
@@ -163,10 +171,10 @@ describe("the backup", () => {
   const taking = (rows: unknown[]) =>
     rpc.mockImplementation((name: string) => answer({ data: name === "mailbox_take_backup" ? rows : null }));
 
-  it("sends an unconfirmed prayer to its own group", async () => {
+  it("sends an unconfirmed prayer to its own group, but not to a prayers-only group", async () => {
     taking([overdue, { ...overdue, id: "a2", call_id: `prayer:2026-12-28:Asr:${DOCTORS}`, group_alias: "doctors" }]);
-    expect(await runGatewayBackup()).toEqual({ due: 2, sent: 2, failed: 0 });
-    expect(greenBodies.map((body) => body.chatId)).toEqual([PRAYERS, DOCTORS]);
+    expect(await runGatewayBackup()).toEqual({ due: 2, sent: 1, failed: 0 });
+    expect(greenBodies.map((body) => body.chatId)).toEqual([DOCTORS]);
     expect(rpc).toHaveBeenCalledWith("mailbox_backup_done", { p_id: "a1" });
   });
 

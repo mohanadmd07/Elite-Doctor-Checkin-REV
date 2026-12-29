@@ -135,7 +135,7 @@ export interface PrayerGroupConfig {
   id: string;
   name: string;
   sourceEnv: string;
-  /** The group's name in the WhatsApp gateway. Empty: Green API only. */
+  /** The group's name in the WhatsApp gateway. Empty: Green API only, which a prayers-only group cannot use. */
   gatewayName: string;
 }
 
@@ -180,6 +180,10 @@ export function getAllConfiguredPrayerGroups(): PrayerGroupConfig[] {
 
   return Array.from(map.values());
 }
+
+/** Green API's free plan reaches 3 chats a month, so prayers-only groups must not take the doctors' place. */
+export const isPrayersOnlyGroup = (chatId: string) =>
+  getAllConfiguredPrayerGroups().some((g) => g.id === chatId && g.sourceEnv === "WHATSAPP_PRAYER_GROUPS");
 
 /**
  * Resolves target WhatsApp group IDs from configured groups.
@@ -510,6 +514,7 @@ export async function executePrayerFetch(options: { force?: boolean; daysCount?:
 /**
  * Sends one prayer message to one group: through the WhatsApp gateway when it is switched on and ready,
  * otherwise through Green API. runGatewayBackup covers a message the gateway takes but does not confirm.
+ * A prayers-only group never uses Green API.
  */
 async function sendPrayerMessage(params: {
   chatId: string;
@@ -529,8 +534,9 @@ async function sendPrayerMessage(params: {
     if (id) return { success: true, idMessage: `gateway:${id}` };
     // A trial must not reach a real group.
     if (toTestGroup) return { success: false, error: "The WhatsApp gateway is not ready." };
-    console.warn(`[prayer] Gateway not ready, sending ${callId} through Green API`);
+    console.warn(`[prayer] The gateway could not take ${callId}`);
   }
+  if (isPrayersOnlyGroup(chatId)) return { success: false, error: "The WhatsApp gateway could not take the message." };
   return sendGreenApiTextMessage({ chatId, message });
 }
 

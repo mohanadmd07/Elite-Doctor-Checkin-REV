@@ -155,12 +155,12 @@ jobs:
 
 | Setting | Meaning |
 |---|---|
-| `GATEWAY_PRAYER_SEND` | `off`: Green API only. `test`: only the test button uses the gateway, and only to `GATEWAY_TEST_GROUP`. `live`: all prayers use the gateway, with Green API as backup. |
+| `GATEWAY_PRAYER_SEND` | `off`: Green API only. `test`: only the test button uses the gateway, and only to `GATEWAY_TEST_GROUP`. `live`: all prayers use the gateway, with Green API as backup, except for prayers-only groups. |
 | `GATEWAY_BUZZ_GROUP` | The Elite Buzz group's name in the gateway. Doctor Call uses `GATEWAY_DOCTOR_GROUP`. |
-| `WHATSAPP_PRAYER_GROUPS` | Groups that get prayers only: `Name\|WhatsApp ID\|gateway name`, separated by commas. |
+| `WHATSAPP_PRAYER_GROUPS` | Groups that get prayers only: `Name\|WhatsApp ID\|gateway name`, separated by commas. They never use Green API, whose free plan reaches only 3 chats a month, so they get nothing while the gateway is off or unreachable. |
 
 To add a group:
-1. Add the gateway's phone number to it, and the Green API number for backup.
+1. Add the gateway's phone number to it.
 2. Approve it in the gateway and allow the app's key to use it.
 3. Add it to `WHATSAPP_PRAYER_GROUPS` and redeploy.
 4. Tick it on the admin screen. At most 4 groups can be ticked.
